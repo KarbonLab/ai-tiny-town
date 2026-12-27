@@ -1,0 +1,561 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Tiny Town â€” Architecture Guide</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <a class="skip" href="#overview">Skip to content</a>
+    <div class="layout">
+        <aside class="sidebar">
+            <p class="brand">AI Tiny Town</p>
+            <p class="brand-sub">Architecture and developer guide for v0.1.0 Experimental Preview</p>
+            <p class="nav-label">Contents</p>
+            <nav aria-label="Documentation sections">
+                <ol>
+                    <li><a href="#overview">Project overview</a></li>
+                    <li><a href="#getting-started">Getting started</a></li>
+                    <li><a href="#architecture">Architecture overview</a></li>
+                    <li><a href="#structure">Project structure</a></li>
+                    <li><a href="#simulation">Simulation engine</a></li>
+                    <li><a href="#phaser">Phaser presentation layer</a></li>
+                    <li><a href="#npc">NPC behaviour</a></li>
+                    <li><a href="#llm">LLM integration</a></li>
+                    <li><a href="#walkthrough">Complete execution walkthrough</a></li>
+                    <li><a href="#extending">Extending the project</a></li>
+                    <li><a href="#testing">Testing</a></li>
+                    <li><a href="#limitations">Current limitations and future direction</a></li>
+                    <li><a href="#credits">Credits and licensing</a></li>
+                </ol>
+            </nav>
+            <!-- Documentation navigation -->
+            <p class="nav-label">Documentation</p>
+            <nav aria-label="Documentation pages">
+                <ul>
+                    <li><a href="index.html" aria-current="page">Architecture guide</a></li>
+                    <li><a href="pages/readme.html">README</a></li>
+                    <li><a href="pages/roadmap.html">Roadmap</a></li>
+                    <li><a href="pages/assets.html">Assets</a></li>
+                    <li><a href="pages/tiled.html">Tiled workflow</a></li>
+                </ul>
+            </nav>
+            <!-- End documentation navigation -->
+        </aside>
+
+        <main class="content" id="overview">
+            <header class="hero">
+                <h1>AI Tiny Town architecture guide</h1>
+                <p class="lede">A small, deterministic village simulation. Residents follow daily routines, walk, meet, and talk. A language model may suggest spoken lines. The simulation still decides what actually happens.</p>
+                <p>This guide explains the v0.1.0 simulation, rendering, and decision bridge.</p>
+            </header>
+
+            <section id="quick-demo">
+                <h2>Quick Demo</h2>
+                <ol>
+                    <li>Start Ollama, the decision server, and the game using the <a href="#getting-started">setup instructions</a>.</li>
+                    <li>Select <strong>Ollama</strong> as the conversation provider.</li>
+                    <li>Select <strong>Schedule</strong>.</li>
+                    <li>Run at <strong>10x</strong> until about <strong>12:30</strong> village time.</li>
+                    <li>Return to <strong>1x</strong>.</li>
+                    <li>Watch Oliver and Arthur meet at the <strong>Inn</strong>. Their lunch encounter usually falls around <strong>12:44–13:00</strong> village time. Travel and inference timing can affect what you see.</li>
+                </ol>
+                <p>In Manual mode, send two residents to the same place. Pause and use the resident inspector to edit mood, intensity, and opinion before they meet. Rules mode works without Ollama. Faster speeds can expire a model request and trigger a rules-based line.</p>
+                <h3>Resident schedules</h3>
+                <p>These are planned time windows. Residents travel when each window opens.</p>
+                <table>
+                    <thead><tr><th>Resident</th><th>Work</th><th>Lunch at the Inn</th><th>Evening</th></tr></thead>
+                    <tbody>
+                        <tr><td>Oliver, farmer</td><td>Farm 07:00â€“12:00 and 13:00â€“17:00</td><td>12:00â€“13:00</td><td>Town square 17:00â€“20:00</td></tr>
+                        <tr><td>Clara, merchant</td><td>Market 09:00â€“13:00 and 14:00â€“18:00</td><td>13:00â€“14:00</td><td>Fountain 18:00â€“21:00</td></tr>
+                        <tr><td>Arthur, blacksmith</td><td>Smithy 08:00â€“12:00 and 13:00â€“18:00</td><td>12:00â€“13:00</td><td>Inn 18:00â€“21:00</td></tr>
+                    </tbody>
+                </table>
+            </section>
+
+            <section id="overview-detail" aria-labelledby="overview-heading">
+                <h2 id="overview-heading">1. Project overview</h2>
+                <h3>Purpose</h3>
+                <p>AI Tiny Town is an experimental, Tamagotchi-inspired village. You can pause the clock, inspect a resident, send someone to a place, or leave the schedules running and watch the day unfold. The project is also a demonstration of putting a language model beside a stateful simulation without letting the model own the world.</p>
+
+                <h3>Current capabilities</h3>
+                <ul>
+                    <li>A Tiled village map with terrain, buildings, props, and looping animations</li>
+                    <li>Three residents with names, occupations, homes, workplaces, and spawn points</li>
+                    <li>Deterministic daily schedules and automatic walking between locations</li>
+                    <li>Pathfinding, collision, and standing slots so residents can share a destination</li>
+                    <li>Encounters when residents stay near each other</li>
+                    <li>Short three-line conversations with speech bubbles and a journal</li>
+                    <li>Personality profiles used for dialogue wording</li>
+                    <li>Editable moods, intensity, and a short personal opinion</li>
+                    <li>An inspector, activity labels, map overlays, and clock controls</li>
+                    <li>Three conversation modes: Rules, Simulated, and Ollama</li>
+                </ul>
+                <p>Rules mode is the default and does not need a language model. Simulated mode uses a fixed development line. Ollama mode asks a local decision server for each conversation line. If the model is late, missing, or returns invalid text, the simulation speaks a rules fallback and keeps going.</p>
+
+                <h3>Technology stack</h3>
+                <table>
+                    <thead>
+                        <tr><th>Component</th><th>Role</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>Phaser 4.0.0</td><td>Browser rendering and input</td></tr>
+                        <tr><td>TypeScript 5.7</td><td>Simulation, client, and decision server</td></tr>
+                        <tr><td>Vite 6.4</td><td>Development server and production build</td></tr>
+                        <tr><td>Vitest</td><td>Automated tests</td></tr>
+                        <tr><td>Ollama</td><td>Optional local LLM runtime</td></tr>
+                        <tr><td>Tiled</td><td>Map editing</td></tr>
+                    </tbody>
+                </table>
+                <p>The project uses Phaser 4. Prefer the Phaser 4 documentation over Phaser 3 examples. The project pins Phaser 4 to match the starter template and the rendering behavior exercised by its tests. The simulation runs independently of the renderer.</p>
+
+                <h3>Design philosophy</h3>
+                <ul>
+                    <li><strong>The simulation is authoritative.</strong> Models propose spoken text. Simulation rules validate and apply it. Invalid text is rejected, never repaired.</li>
+                    <li><strong>Deterministic by default.</strong> The same initial state, commands, and accepted proposals produce the same ticks and events.</li>
+                    <li><strong>Rendering is a view.</strong> Phaser draws snapshots and forwards player commands. It does not own game rules.</li>
+                    <li><strong>Inference stays off the tick path.</strong> <code>World.step()</code> never waits on a network call.</li>
+                    <li><strong>Local-first AI.</strong> Optional inference runs through Ollama. The browser never calls Ollama.</li>
+                </ul>
+            </section>
+
+            <section id="getting-started">
+                <h2>2. Getting started</h2>
+                <h3>Prerequisites</h3>
+                <ul>
+                    <li>Node.js 24 with npm.</li>
+                    <li>A current desktop browser.</li>
+                    <li>Optional, for Ollama conversations: Ollama and a machine that can run a small local model such as <code>qwen2.5:3b</code>.</li>
+                </ul>
+                <p>Rules mode runs without Ollama. Windows launch scripts are included. Manual <code>npm</code> commands are documented for Windows, macOS, and Linux. Only the Windows path was exercised for this preparation.</p>
+
+                <h3>Install</h3>
+                <pre><code>git clone https://github.com/KarbonLab/ai-tiny-town.git
+cd ai-tiny-town
+npm ci</code></pre>
+                <h3>Rules-only execution</h3>
+                <pre><code>npm run dev</code></pre>
+                <p>Open the URL printed by Vite, usually <code>http://localhost:8080</code>. On Windows, <code>start-rules-only.bat</code> starts Vite and opens the game. Rules mode is selected when the page loads. Click <strong>Schedule</strong> to watch autonomous routines.</p>
+
+                <h3>Ollama-enabled execution</h3>
+                <pre><code>ollama pull qwen2.5:3b
+npm run decisions
+npm run dev</code></pre>
+                <p>Use two terminals for the last two commands, then follow the <a href="#quick-demo">Quick Demo</a>.</p>
+                <p>On Windows, <code>start-ai-town.bat</code> can check local Ollama, warm the model, start the decision server and Vite, and open the game.</p>
+
+                <h3>Local inference</h3>
+                <p>The normal setup is Ollama on the same machine as the game. The decision server reads process environment variables. It does not load <code>.env</code> automatically.</p>
+                <pre><code>OLLAMA_BASE_URL=http://127.0.0.1:11434
+OLLAMA_MODEL=qwen2.5:3b</code></pre>
+                <p>Windows launchers read <code>ai-town.config.json</code> when that file exists. Copy values from <a href="../../ai-town.config.example.json"><code>ai-town.config.example.json</code></a>. The decision server stays on <code>127.0.0.1:8787</code>. Vite prefers port <code>8080</code>.</p>
+
+                <h3>Remote inference</h3>
+                <p>If Ollama runs on another computer, keep that service on loopback and forward it. One common pattern is an SSH local forward:</p>
+                <pre><code>ssh -N -L 127.0.0.1:11435:127.0.0.1:11434 USERNAME@HOST</code></pre>
+                <p>Then point the decision server at the local tunnel port:</p>
+                <pre><code>OLLAMA_BASE_URL=http://127.0.0.1:11435</code></pre>
+                <p>Use placeholders such as <code>USERNAME</code> and <code>HOST</code>. Do not put a password or private key in the config file. If Ollama is already reachable without a tunnel, set <code>OLLAMA_BASE_URL</code> to that address, for example <code>http://OLLAMA_HOST:11434</code>. Keep Ollama off the public internet.</p>
+                <p>A production static build has no development proxy, so Ollama mode cannot reach the decision server from a plain static host. Rules mode still works.</p>
+            </section>
+
+            <section id="architecture">
+                <h2>3. Architecture overview</h2>
+                <h3>Layers</h3>
+                <table>
+                    <thead>
+                        <tr><th>Layer</th><th>Location</th><th>Responsibility</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>Presentation</td><td><code>src/game</code></td><td>Phaser rendering, camera, HUD, and player commands. No game rules.</td></tr>
+                        <tr><td>Simulation</td><td><code>src/simulation</code></td><td>Authoritative clock, residents, navigation, schedules, encounters, and conversations.</td></tr>
+                        <tr><td>Shared contracts</td><td><code>src/shared</code></td><td>Greeting and reply schema, personalities, and emotional-state validation.</td></tr>
+                        <tr><td>Agent layer</td><td><code>src/agent</code></td><td>Provider interface, orchestrator, and host boundary for submitting replies.</td></tr>
+                        <tr><td>Decision server</td><td><code>server</code></td><td>Loopback Node process that talks to Ollama and validates model text.</td></tr>
+                    </tbody>
+                </table>
+                <p>A Node.js simulation backend and SQLite persistence are planned. They are not implemented. Until then the simulation runs in the browser because it has no Phaser, DOM, timer, or wall-clock dependencies.</p>
+
+                <h3>Runtime relationships</h3>
+                <div class="diagram" role="img" aria-label="Architecture diagram showing Phaser, World, DecisionOrchestrator, the Node decision server, and Ollama">
+                    <svg viewBox="0 0 860 360" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                        <rect x="20" y="30" width="200" height="90" rx="8" fill="#e4efe4" stroke="#3d5a40"/>
+                        <text x="120" y="68" text-anchor="middle" font-size="14" font-family="Segoe UI, sans-serif">Phaser TownScene</text>
+                        <text x="120" y="90" text-anchor="middle" font-size="12" font-family="Segoe UI, sans-serif">src/game</text>
+                        <rect x="330" y="30" width="200" height="90" rx="8" fill="#efe8db" stroke="#7a5a2a"/>
+                        <text x="430" y="68" text-anchor="middle" font-size="14" font-family="Segoe UI, sans-serif">World simulation</text>
+                        <text x="430" y="90" text-anchor="middle" font-size="12" font-family="Segoe UI, sans-serif">src/simulation</text>
+                        <rect x="20" y="180" width="200" height="90" rx="8" fill="#e7eef6" stroke="#34557a"/>
+                        <text x="120" y="218" text-anchor="middle" font-size="14" font-family="Segoe UI, sans-serif">DecisionOrchestrator</text>
+                        <text x="120" y="240" text-anchor="middle" font-size="12" font-family="Segoe UI, sans-serif">src/agent</text>
+                        <rect x="330" y="180" width="200" height="90" rx="8" fill="#f3e7ef" stroke="#7a3458"/>
+                        <text x="430" y="218" text-anchor="middle" font-size="14" font-family="Segoe UI, sans-serif">Node decision server</text>
+                        <text x="430" y="240" text-anchor="middle" font-size="12" font-family="Segoe UI, sans-serif">127.0.0.1:8787</text>
+                        <rect x="640" y="180" width="180" height="90" rx="8" fill="#f6ead6" stroke="#7a4b12"/>
+                        <text x="730" y="218" text-anchor="middle" font-size="14" font-family="Segoe UI, sans-serif">Ollama</text>
+                        <text x="730" y="240" text-anchor="middle" font-size="12" font-family="Segoe UI, sans-serif">optional, local</text>
+                        <path d="M220 75 H330" stroke="#1f1a14" marker-end="url(#arrow)"/>
+                        <text x="275" y="64" text-anchor="middle" font-size="11" font-family="Segoe UI, sans-serif">commands</text>
+                        <path d="M330 95 H220" stroke="#1f1a14"/>
+                        <text x="275" y="118" text-anchor="middle" font-size="11" font-family="Segoe UI, sans-serif">snapshots</text>
+                        <path d="M120 120 V180" stroke="#1f1a14"/>
+                        <text x="168" y="154" font-size="11" font-family="Segoe UI, sans-serif">host boundary</text>
+                        <path d="M220 225 H330" stroke="#1f1a14"/>
+                        <text x="275" y="214" text-anchor="middle" font-size="11" font-family="Segoe UI, sans-serif">/api/decisions</text>
+                        <path d="M530 225 H640" stroke="#1f1a14"/>
+                        <text x="585" y="214" text-anchor="middle" font-size="11" font-family="Segoe UI, sans-serif">/api/chat</text>
+                        <path d="M120 180 V150 H430 V120" stroke="#1f1a14" fill="none"/>
+                        <text x="250" y="144" font-size="11" font-family="Segoe UI, sans-serif">submitGreeting / submitReply</text>
+                        <defs>
+                            <marker id="arrow" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto">
+                                <path d="M0 0 L8 4 L0 8 Z" fill="#1f1a14"/>
+                            </marker>
+                        </defs>
+                    </svg>
+                </div>
+                <p>The browser never calls Ollama. Rules mode does not send conversation requests. The page still polls <code>/api/health</code> so the HUD can show whether the decision server is available. The Vite development server proxies only <code>/api/health</code> and <code>/api/decisions</code> to the loopback process.</p>
+
+                <h3>Authoritative state versus visual presentation</h3>
+                <p><code>World</code> owns positions, facing, activity, destinations, paths, logical presence, standing-slot reservations, encounters, conversations, emotional state, and the event log. <code>TownScene</code> reads frozen snapshots and conversation views. Character sprites may be interpolated between the previous and current simulation positions. That drawing is never written back. Speech bubbles, the inspector, and the journal are presentation. They do not change movement, schedules, or conversation eligibility.</p>
+            </section>
+
+            <section id="structure">
+                <h2>4. Project structure</h2>
+                <pre class="tree"><code>ai-tiny-town/
+  index.html                 Host page, toolbar, inspector, journal
+  public/                    Static files served as-is
+    assets/maps/village.json Exported Tiled map used at runtime
+    assets/village/          Approved Starter Village artwork and original license
+  maps/                      Editable Tiled project and tilesets
+  src/main.ts                Browser entry
+  src/game/                  Phaser client
+  src/simulation/            Engine-independent world rules
+  src/shared/                Contracts shared by client, simulation, and server
+  src/agent/                 Conversation providers and orchestration
+  server/                    Local decision server
+  scripts/                   Launch, map export, navigation helpers
+  tests/                     Vitest tests
+  docs/                      Markdown notes and this HTML guide
+  docs/html/                 Standalone architecture guide</code></pre>
+
+                <h3>Important source files</h3>
+                <table>
+                    <thead>
+                        <tr><th>File</th><th>Responsibility</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td><a href="../../src/game/scenes/TownScene.ts"><code>src/game/scenes/TownScene.ts</code></a></td><td>Only gameplay scene. Owns <code>World</code>, the fixed-step clock, and HUD commands.</td></tr>
+                        <tr><td><a href="../../src/simulation/World.ts"><code>src/simulation/World.ts</code></a></td><td>Authoritative world. Tick order, commands, conversations, and snapshots.</td></tr>
+                        <tr><td><a href="../../src/simulation/SimulationClock.ts"><code>src/simulation/SimulationClock.ts</code></a></td><td>Integer tick counter. Tick 0 is Day 1, 08:00:00. Each tick is 15 simulated seconds.</td></tr>
+                        <tr><td><a href="../../src/game/map/parseTiledMap.ts"><code>src/game/map/parseTiledMap.ts</code></a></td><td>Validates the Tiled JSON export and converts tile objects for Phaser.</td></tr>
+                        <tr><td><a href="../../src/game/characters/CharacterView.ts"><code>src/game/characters/CharacterView.ts</code></a></td><td>Resident sprites, interpolation, clips, speech bubbles, and selection.</td></tr>
+                        <tr><td><a href="../../src/game/hud/DomHud.ts"><code>src/game/hud/DomHud.ts</code></a></td><td>HTML toolbar, inspector, and journal. Does not own simulation state.</td></tr>
+                        <tr><td><a href="../../src/agent/DecisionOrchestrator.ts"><code>src/agent/DecisionOrchestrator.ts</code></a></td><td>One in-flight request, buffered replies, and diagnostics.</td></tr>
+                        <tr><td><a href="../../src/agent/greetingHost.ts"><code>src/agent/greetingHost.ts</code></a></td><td>Only path that submits a buffered reply, and only at a tick boundary.</td></tr>
+                        <tr><td><a href="../../server/decisionServer.ts"><code>server/decisionServer.ts</code></a></td><td>Loopback <code>GET /api/health</code> and <code>POST /api/decisions</code>.</td></tr>
+                        <tr><td><a href="../../server/ollamaGreeting.ts"><code>server/ollamaGreeting.ts</code></a></td><td>Prompt construction, Ollama call, and structured-output validation.</td></tr>
+                    </tbody>
+                </table>
+                <p><code>src/simulation</code> must not import Phaser. <a href="../../tests/simulation/portability.test.ts"><code>tests/simulation/portability.test.ts</code></a> guards that split.</p>
+            </section>
+
+            <section id="simulation">
+                <h2>5. Simulation engine</h2>
+                <h3>Clock and tick ordering</h3>
+                <p>The world stores only an integer tick. Day, hour, minute, and second are derived by <code>timeAtTick()</code>. Tick 0 is Day 1, 08:00:00. Each tick adds 15 simulated seconds. A complete day is 5,760 ticks. At 10 ticks per real second, a day lasts 9 minutes 36 seconds at 1x.</p>
+                <p>One <code>World.step()</code> runs in this order:</p>
+                <ol>
+                    <li>The clock advances. That tick is the applied tick of every event recorded in the step.</li>
+                    <li>Schedules and movement run.</li>
+                    <li>Encounters are confirmed, reclassified, or ended from the positions after movement.</li>
+                    <li>Active conversations resolve: eligibility, due replies, deadline fallback, and completion. Eligibility loss wins over a due line.</li>
+                    <li>Newly qualified encounters are admitted by ascending encounter id. Deterministic mode speaks turn 1 now. External mode stores a request.</li>
+                </ol>
+                <p><code>submitGreeting</code> and <code>submitReply</code> are not called from inside <code>step()</code>. They belong between steps. <code>advance(n)</code> does not accept proposals between the internal steps.</p>
+
+                <p>A day is 5,760 ticks, or 9 minutes 36 seconds at 1x. The client clamps frame deltas to 250 ms so a suspended tab cannot process a large catch-up burst. A replay or future save format must record the seconds per tick alongside recorded inputs. The journal retains the latest 1,000 events, so a complete replay needs its own record.</p>
+                <h3>Deterministic execution</h3>
+                <p>The simulation does not use <code>Date</code>, <code>performance</code>, timers, or <code>Math.random</code>. Pathfinding uses a fixed neighbour order. Encounter pairs follow the resident list. Conversation admission follows encounter id. Rules dialogue is a fixed table. A seeded generator is planned and is not implemented yet.</p>
+                <p>When Manual mode is idle and no social work is pending, <code>advance(ticks)</code> can move only the clock. Schedule mode, walking, encounters, pending requests, and active conversations still step every tick so <code>advance(n)</code> matches <code>n</code> calls to <code>step()</code>.</p>
+
+                <h3>Daily schedules and activity transitions</h3>
+                <p><a href="../../src/simulation/schedules.ts"><code>src/simulation/schedules.ts</code></a> holds frozen daily plans. Intervals are minutes from midnight, start-inclusive and end-exclusive. A tick selects the minute that contains it. <a href="../../src/simulation/scheduleExecution.ts"><code>scheduleExecution.ts</code></a> decides whether a resident should hold, perform, continue, or travel. Travelling is not itself the scheduled activity: <code>intendedActivity</code> is the schedule entry, and <code>activity</code> stays <code>walking</code> until arrival. An unreachable destination is stored as <code>scheduleFault</code> and is not retried until the entry changes.</p>
+                <p>Manual, Demo, and Schedule are mutually exclusive. Demonstration routes in <a href="../../src/simulation/demoRoutes.ts"><code>demoRoutes.ts</code></a> are a temporary loop, not a daily schedule.</p>
+
+                <h3>Navigation and collision</h3>
+                <p>The presentation layer builds a 16Ã—16 walkability grid from the water layer and collision rectangles. Pathfinding is four-directional A* with Manhattan distance. A path ends on the reserved standing slot when a 12Ã—8 ground box can travel there. Movement advances inside <code>World.step()</code> at 4 world pixels per tick. Walking residents have no logical presence. Walking sprites can pass through each other.</p>
+
+                <h3>Social encounters and standing slots</h3>
+                <p>A pair must stay within 32 world pixels for 4 ticks before an encounter starts. It continues until the pair is outside 40 world pixels. Classification is <code>passing</code>, <code>shared_location</code>, or <code>nearby_stationary</code>. Sleeping residents do not start or keep an encounter. Encounters do not stop movement or change a schedule.</p>
+                <p>Standing slots are generated around each authored marker. Slot 0 is the marker. Later slots prefer about 24 world pixels of separation and must stay inside the 32-pixel encounter entry radius. If no free reachable slot remains, planning falls back to the marker and residents can overlap.</p>
+
+                <h3>Event journal</h3>
+                <p><code>World</code> appends typed events for schedule control, destinations, arrivals, activities, encounters, conversations, spoken lines, and emotional-state changes. The in-memory buffer keeps the newest 1,000 events. Ids start at 1, are not reused, and reset starts them at 1 again. The HUD journal formats sentences from those fields. Greeting and reply text is stored on the event because it is the decision content.</p>
+            </section>
+
+            <section id="phaser">
+                <h2>6. Phaser presentation layer</h2>
+                <h3>Scene lifecycle</h3>
+                <p><a href="../../src/main.ts"><code>src/main.ts</code></a> starts the game after <code>DOMContentLoaded</code>. <a href="../../src/game/main.ts"><code>src/game/main.ts</code></a> creates a 960Ã—540 Phaser game with nearest-neighbour sampling. <code>TownScene.preload()</code> queues the map JSON and character metadata. <code>create()</code> parses the map, builds the walk grid, constructs <code>World</code>, and wires the HUD. Textures finish later; village and character sprites are created only after that load. A parse or texture failure draws an error panel instead of leaving the canvas blank.</p>
+                <p><code>update()</code> uses a fixed-step accumulator. At 1x one tick is 100 ms. Frame deltas above 250 ms are clamped so a background tab does not catch up in a burst. Pausing discards any partial tick. Step calls the greeting host once while paused.</p>
+
+                <h3>Tiled map rendering</h3>
+                <p>The runtime map is <code>public/assets/maps/village.json</code>. Ground and water are tile layers, so animated water advances on Phaser's clock. Buildings, trees, props, and strip animations are sprites. Tiled stores tile objects at the bottom-left of the image; Phaser sprites use a bottom-centre origin. Static and animated sprites share one depth key: the bottom edge, plus an optional <code>depthOffset</code>, plus a tiny tie-break from the object id. Map editing is described in <a href="pages/tiled.html">docs/TILED.md</a>.</p>
+
+                <h3>Character views and animations</h3>
+                <p>Each resident is a 24Ã—32 sprite with the origin at the bottom centre. Idle and walk clips take frame count and rate from the pack metadata. The clip follows snapshot activity and facing, not interpolated sprite motion. Walk frames freeze while the simulation is paused. A click selects a resident. Escape or a click on empty ground clears the selection.</p>
+
+                <h3>Movement interpolation</h3>
+                <p>The scene draws each resident between the previous and current authoritative positions, using the fraction left in the accumulator:</p>
+                <pre><code>drawn = previous + (current - previous) * fraction</code></pre>
+                <p>When a step does not move the character, those two positions are the same, so a later tick cannot replay a leftover segment. The earlier bug stored the last rendered sprite coordinate as the start of the next blend and made a stopped resident shake.</p>
+
+                <h3>Camera and DOM development tools</h3>
+                <p>The world camera pans and zooms in steps of 1Ã—, 2Ã—, 3Ã—, and 4Ã—. Fit can use a fractional zoom so the full 544-pixel map height is visible. Scroll is aligned so pixel art stays sharp. A second camera stays at zoom 1 for remaining world-space labels. The main clock, inspector, and journal are HTML panels painted by <code>DomHud</code>. Grid, collision, markers, and path overlays are drawings. They observe the map and the selected route; they do not own world state.</p>
+            </section>
+
+            <section id="npc">
+                <h2>7. NPC behaviour</h2>
+                <h3>Resident definitions</h3>
+                <p><a href="../../src/simulation/characters.ts"><code>src/simulation/characters.ts</code></a> defines Oliver the farmer, Clara the merchant, and Arthur the blacksmith. Positions come from map spawn markers, not from the catalog. Each resident has a stable id, home, workplace, spawn point, and artwork key.</p>
+
+                <h3>Personalities and interests</h3>
+                <p><a href="../../src/shared/personalities.ts"><code>src/shared/personalities.ts</code></a> holds immutable profiles keyed by resident id: traits, speaking style, and interests. They colour Ollama wording and appear in the inspector. They do not change schedules, movement, or greeting permission.</p>
+
+                <h3>Emotional states and personal opinions</h3>
+                <p>Each resident has mutable World-owned emotional state: mood, intensity 0 to 100, and an optional single-line opinion of at most 160 characters. Default state is Neutral, intensity 0, and an empty opinion. The inspector can edit those values through <code>setEmotionalState</code> and <code>resetEmotionalState</code>. Moods do not change on their own. Greeting and reply requests snapshot both participants' emotional state when the request opens. A later edit does not rewrite an opened request or an accepted draft.</p>
+
+                <h3>Conversation state machine</h3>
+                <p>A confirmed eligible encounter may start one conversation with two participants, a pinned logical location, and at most three spoken messages in order A, B, A. Phases are awaiting greeting, between turns, closing, completed, and interrupted. Speech stays visible for 15 ticks on the half-open interval <code>[T, T+15)</code>, with a 2-tick gap before the next line. An uninterrupted exchange therefore speaks at T, T+17, and T+34, and completes at T+49, where T is the applied greeting tick.</p>
+                <p>Both residents must stay awake, stationary, in the confirmed encounter, and at the pinned location. Passing and nearby meetings do not qualify. The stored classification is not enough. If eligibility is lost, the conversation interrupts even during the final line. Schedules and meetings are not extended to keep a conversation alive.</p>
+
+                <h3>Participant ownership</h3>
+                <p>Each resident may belong to one active conversation. Both participants are reserved as soon as the conversation is admitted, including while an external greeting is pending. Competing eligible encounters are admitted by ascending encounter id. A busy candidate stays unconsumed and may qualify later. A started encounter cannot reopen.</p>
+
+                <h3>Dialogue timing</h3>
+                <p>In Rules mode, turn 1 uses a fixed hour-based greeting. Turns 2 and 3 use <code>Good to see you.</code> and <code>Likewise. Enjoy your day!</code>. In external mode, speaking a line immediately opens the next reply request when another turn remains. A valid reply proposal is stored as a draft and spoken later at the due tick. Pause freezes progression and bubble visibility.</p>
+            </section>
+
+            <section id="llm">
+                <h2>8. LLM integration</h2>
+                <h3>Provider abstraction</h3>
+                <p><a href="../../src/agent/DecisionProvider.ts"><code>DecisionProvider</code></a> is the greeting and reply contract. A provider returns untrusted reply data and does not receive a <code>World</code>. The town scene can use Rules, the simulated double, or the HTTP provider. Endpoint and model are server configuration.</p>
+
+                <h3>Rules, simulated, and Ollama providers</h3>
+                <ul>
+                    <li><strong>Rules</strong> never calls a provider. The simulation speaks deterministic lines.</li>
+                    <li><strong>Simulated</strong> is a development double with a fixed line, an invalid reply, a failure, or a late fixed line. Its default success delay is about two seconds. It is not a language model.</li>
+                    <li><strong>Ollama</strong> posts the tagged request to <code>/api/decisions</code>. The client bundle does not contain the Ollama address or model.</li>
+                </ul>
+
+                <h3>Asynchronous request lifecycle</h3>
+                <p><code>DecisionOrchestrator</code> reads <code>decisionRequests()</code>, starts at most one request, and keeps the reply in a buffer. Pending work is dispatched by earliest deadline, then conversation id and turn. <code>TownScene</code> calls <code>advanceGreetingHost</code> at a simulation boundary, and that is the only path that calls <code>submitGreeting</code> or <code>submitReply</code>.</p>
+                <ol>
+                    <li>While running, submit buffered replies at the tick the world is already on, then advance any ticks due in that frame.</li>
+                    <li>Reconcile afterwards: abort a request that is no longer pending, record a fallback or a cancellation, and start at most one new provider request.</li>
+                    <li>While paused, reconcile only. A finished reply stays buffered.</li>
+                    <li>Step submits at the paused tick, runs one <code>step</code>, then reconciles. Resume submits at the paused tick and does not step.</li>
+                </ol>
+
+                <h3>Prompt construction and structured responses</h3>
+                <p>The decision server builds a compact prompt from the validated context, including speaker and target personality and emotional state. A greeting must return <code>{ "action": "greet", "text": "..." }</code>. A reply must return <code>{ "action": "reply", "text": "..." }</code>. Spoken text is at most 60 characters on one line. The server parses the model text with <code>parseGreetingReply</code> or <code>parseConversationReply</code>. Markdown fences, extra fields, the wrong action, and overlong lines are discarded. Nothing in the model text is executed.</p>
+
+                <h3>Validation and deterministic fallbacks</h3>
+                <p>The orchestrator parses the reply again. The simulation checks session, request identity, speakers, place, deadline, and live eligibility again. A greeting proposal is spoken immediately when accepted. A reply proposal is stored as a draft. A missing, late, busy, or invalid proposal uses the same rules lines. A rejected proposal changes nothing.</p>
+
+                <h3>Deadlines, cancellation, and stale responses</h3>
+                <p>An external greeting deadline is 40 ticks after the opening tick: 4 seconds at 1x and 0.4 seconds at 10x. A reply window opens at the previous applied speech tick T, may be spoken at T+17, and has exclusive deadline T+17: 1.7 seconds at 1x. Reset starts a new session and rejects proposals from the previous session. Switching providers aborts old-provider work, discards buffered replies, invalidates unapplied reply drafts, preserves the original turn deadline, and reopens a reply with a fresh request id. A completion that arrives after abort is ignored.</p>
+
+                <h3>Local and remote inference</h3>
+                <p>The decision server binds to <code>127.0.0.1:8787</code>. It reads <code>OLLAMA_BASE_URL</code> and <code>OLLAMA_MODEL</code>. One upstream generation runs at a time. A second request gets a busy response. The upstream timeout is 8 seconds. Closing the browser request aborts the Ollama call, and the concurrency slot stays held until that call settles. There is no CORS header and no public bind. A remote Ollama host can be reached through an optional SSH tunnel, as described in Getting started.</p>
+
+                <p>The bridge has one in-flight provider request. Replies for turns two and three are held as drafts until their due tick. If a resident leaves, the encounter is interrupted. A provider change or reset invalidates pending results. Replays can record the accepted lines and their applied ticks to reproduce the conversation independently of model latency.</p>
+                <h3>Why inference cannot block simulation ticks</h3>
+                <p>A warm local reply often takes on the order of one to two seconds. One simulation tick at 1x is 100 ms. If <code>World.step()</code> waited on the model, the village would freeze, tests would become timing-dependent, and accelerated playback would stall. The request therefore runs asynchronously. The simulation keeps walking, meeting, and falling back on its own clock. The provider cannot modify the world. Requests carry session and participant identity so replies can be validated at the tick boundary.</p>
+            </section>
+
+            <section id="walkthrough">
+                <h2>9. Complete execution walkthrough</h2>
+                <p>This walkthrough follows Oliver and Arthur from the lunch schedule to a finished conversation. The same path is used for Rules, Simulated, and Ollama. Only the source of the spoken text changes.</p>
+
+                <h3>Scheduled movement and arrival</h3>
+                <ol>
+                    <li>The player clicks <strong>Schedule</strong>. <code>World.setSchedule(true)</code> records schedule control and asks each resident to follow the current entry.</li>
+                    <li>At 12:00, Oliver's entry is lunch at the Inn. Arthur's lunch is also at the Inn. Each resident plans a path to a free standing slot and walks 4 pixels per tick.</li>
+                    <li>While walking, both residents have no logical presence. The presentation interpolates sprites between ticks.</li>
+                    <li>On arrival, each resident becomes stationary, logically present at <code>inn</code>, and starts the eating activity.</li>
+                </ol>
+
+                <h3>Encounter and conversation</h3>
+                <ol>
+                    <li>If they stay within 32 pixels for 4 ticks, an encounter starts. After both are stationary at the Inn, the classification settles to <code>shared_location</code>.</li>
+                    <li><code>World</code> admits the encounter, reserves both residents, and starts a conversation. Oliver is the first resident in pair order, so he speaks turn 1.</li>
+                    <li>In Rules mode the greeting is spoken in that same step. In external mode a greeting request opens with a 40-tick exclusive deadline.</li>
+                    <li>The host reconciles, starts one provider request, and later submits a buffered reply at a tick boundary.</li>
+                    <li>Turn 2 opens for Arthur as soon as the greeting is spoken. A valid draft waits until tick T+17. Turn 3 returns to Oliver at T+34. The conversation completes at T+49 if both residents are still eligible.</li>
+                    <li>The snapshot, speech bubble, inspector, and journal show each spoken line. An accepted draft that has not been spoken does not appear in the transcript or the journal.</li>
+                </ol>
+
+                <div class="diagram" role="img" aria-label="Sequence diagram of a conversation from schedule arrival through completion">
+                    <svg viewBox="0 0 860 420" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                        <text x="80" y="24" text-anchor="middle" font-size="13" font-family="Segoe UI, sans-serif">TownScene</text>
+                        <text x="250" y="24" text-anchor="middle" font-size="13" font-family="Segoe UI, sans-serif">World</text>
+                        <text x="430" y="24" text-anchor="middle" font-size="13" font-family="Segoe UI, sans-serif">Orchestrator</text>
+                        <text x="610" y="24" text-anchor="middle" font-size="13" font-family="Segoe UI, sans-serif">Provider</text>
+                        <text x="780" y="24" text-anchor="middle" font-size="13" font-family="Segoe UI, sans-serif">HUD</text>
+                        <line x1="80" y1="36" x2="80" y2="400" stroke="#b7b0a4"/>
+                        <line x1="250" y1="36" x2="250" y2="400" stroke="#b7b0a4"/>
+                        <line x1="430" y1="36" x2="430" y2="400" stroke="#b7b0a4"/>
+                        <line x1="610" y1="36" x2="610" y2="400" stroke="#b7b0a4"/>
+                        <line x1="780" y1="36" x2="780" y2="400" stroke="#b7b0a4"/>
+                        <text x="20" y="64" font-size="12" font-family="Segoe UI, sans-serif">Schedule on</text>
+                        <path d="M80 70 H250" stroke="#1f1a14"/>
+                        <text x="20" y="104" font-size="12" font-family="Segoe UI, sans-serif">Ticks: walk, arrive</text>
+                        <path d="M80 110 H250" stroke="#1f1a14"/>
+                        <text x="20" y="144" font-size="12" font-family="Segoe UI, sans-serif">Encounter, conversation</text>
+                        <path d="M250 150 H430" stroke="#1f1a14"/>
+                        <text x="20" y="184" font-size="12" font-family="Segoe UI, sans-serif">Reconcile, request</text>
+                        <path d="M430 190 H610" stroke="#1f1a14"/>
+                        <text x="20" y="224" font-size="12" font-family="Segoe UI, sans-serif">Buffer reply</text>
+                        <path d="M610 230 H430" stroke="#1f1a14"/>
+                        <text x="20" y="264" font-size="12" font-family="Segoe UI, sans-serif">Submit at boundary</text>
+                        <path d="M80 270 H250" stroke="#1f1a14"/>
+                        <text x="20" y="304" font-size="12" font-family="Segoe UI, sans-serif">Speak or fall back</text>
+                        <path d="M250 310 H780" stroke="#1f1a14"/>
+                        <text x="20" y="344" font-size="12" font-family="Segoe UI, sans-serif">Turns 2 and 3</text>
+                        <path d="M250 350 H430" stroke="#1f1a14"/>
+                        <text x="20" y="384" font-size="12" font-family="Segoe UI, sans-serif">Complete at T+49</text>
+                        <path d="M250 390 H780" stroke="#1f1a14"/>
+                    </svg>
+                </div>
+
+                <h3>Successful inference</h3>
+                <p>A warm Ollama greeting that returns valid JSON before the deadline is accepted at a tick boundary and spoken immediately. Later replies that arrive before T+17 are stored as drafts and spoken at the due tick. The next request then uses the actual spoken transcript, including any earlier fallback. The journal labels those lines <code>ollama</code> or <code>ollama reply</code>.</p>
+
+                <h3>Fallback path</h3>
+                <p>If the provider is missing, busy, late, cancelled, or returns invalid text, the simulation speaks the rules line at the deadline or due tick, provided the meeting still qualifies. If the residents have already parted, walked, or gone to sleep, the conversation interrupts and no fallback line is spoken. At 10x the greeting deadline is 0.4 seconds, so a live model usually misses and the journal records fallback lines. The residents continue their schedules either way.</p>
+            </section>
+
+            <section id="extending">
+                <h2>10. Extending the project</h2>
+                <p>These examples match the current catalogs. After a gameplay-rule change, run <code>npm test</code>. After a map change, export and reload the browser.</p>
+
+                <h3>Adding a resident</h3>
+                <p>A fourth resident needs coordinated data, not only a name:</p>
+                <ol>
+                    <li>Add a spawn marker and any new destination markers in Tiled, then export the map.</li>
+                    <li>Add a <code>CharacterDefinition</code> in <a href="../../src/simulation/characters.ts"><code>src/simulation/characters.ts</code></a> with a unique id, home, workplace, spawn id, and artwork key.</li>
+                    <li>Add a daily schedule in <a href="../../src/simulation/schedules.ts"><code>src/simulation/schedules.ts</code></a> whose <code>characterId</code> matches that id and whose intervals cover the whole day.</li>
+                    <li>Add a personality profile in <a href="../../src/shared/personalities.ts"><code>src/shared/personalities.ts</code></a>.</li>
+                    <li>Provide idle and walk clips for the artwork key, plus metadata entries named <code>{artwork}/{artwork}_{idle|walk}_{direction}</code>.</li>
+                    <li>Standing-slot generation uses the resident count, so a larger cast needs reachable slots or residents will fall back to the marker.</li>
+                </ol>
+                <pre><code>{
+    id: 'farmer',
+    name: 'Oliver',
+    occupation: 'Farmer',
+    homeId: 'home_farmer',
+    workplaceId: 'farm',
+    spawnId: 'spawn_farmer',
+    artwork: 'farmer',
+    facing: 'down',
+    activity: 'idle'
+}</code></pre>
+
+                <h3>Editing schedules and personalities</h3>
+                <p>Edit the frozen entries in <code>INITIAL_SCHEDULES</code>. Keep start-inclusive, end-exclusive minute ranges that cover <code>[0, 1440)</code> without crossing midnight. Location ids must match map markers. Personality lists live in <code>INITIAL_PERSONALITIES</code>. They affect dialogue wording only.</p>
+                <pre><code>entry('farmer-eat', 12, 13, 'eating', 'inn', 'Lunch at the inn')</code></pre>
+
+                <h3>Adding a decision provider</h3>
+                <p>Implement <code>DecisionProvider</code>. Return untrusted data. Honour the abort signal. Do not call <code>World</code>. Register the provider from the scene or a test by calling <code>DecisionOrchestrator.useProvider()</code>. The HUD currently offers Rules, Simulated, and Ollama; a new provider also needs a presentation entry if players should select it.</p>
+                <pre><code>export interface DecisionProvider {
+    readonly id: string;
+    readonly model: string | null;
+    requestGreeting(request: ProviderGreetingRequest, signal: AbortSignal): Promise&lt;ProviderGreetingResult&gt;;
+    requestDecision(request: ProviderDecisionRequest, signal: AbortSignal): Promise&lt;ProviderDecisionResult&gt;;
+}</code></pre>
+                <p>Keep credentials and upstream URLs on the server. The browser provider must call only a local application path such as <code>/api/decisions</code>.</p>
+
+                <h3>Other entry points</h3>
+                <table>
+                    <thead>
+                        <tr><th>Change</th><th>Start here</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>Conversation rules</td><td><a href="../../src/simulation/conversations.ts"><code>src/simulation/conversations.ts</code></a></td></tr>
+                        <tr><td>Walkability or paths</td><td><a href="../../src/simulation/navigation/pathfinding.ts"><code>src/simulation/navigation/</code></a> and <code>maps/village.tmx</code></td></tr>
+                        <tr><td>Prompt or model settings</td><td><a href="../../server/ollamaGreeting.ts"><code>server/ollamaGreeting.ts</code></a> and environment variables</td></tr>
+                        <tr><td>HUD layout</td><td><a href="../../index.html"><code>index.html</code></a>, <a href="../../public/style.css"><code>public/style.css</code></a>, <a href="../../src/game/hud/DomHud.ts"><code>DomHud.ts</code></a></td></tr>
+                        <tr><td>Camera or pixel scaling</td><td><a href="../../src/game/map/MapCamera.ts"><code>src/game/map/</code></a></td></tr>
+                    </tbody>
+                </table>
+            </section>
+
+            <section id="testing">
+                <h2>11. Testing</h2>
+                <h3>Organization</h3>
+                <p>Tests live in <code>tests/</code> and are type-checked with the rest of the project.</p>
+                <ul>
+                    <li><code>tests/simulation/</code> covers the clock, world, schedules, navigation, encounters, greetings, conversations, and emotional state. These tests import simulation code, not Phaser.</li>
+                    <li><code>tests/game/</code> covers camera math, Tiled parsing, character clips, inspector formatting, the journal, and conversation presentation.</li>
+                    <li><code>tests/agent/</code> covers the orchestrator and HTTP provider. Fetch is injected; tests do not open a socket.</li>
+                    <li><code>tests/shared/</code> covers decision parsing, personalities, and emotional-state validation.</li>
+                    <li><code>tests/server/</code> covers the decision server with injected fetch.</li>
+                </ul>
+
+                <h3>Commands</h3>
+                <pre><code>npm run typecheck
+npm test
+npm run build</code></pre>
+                <p>Tests run in Node.js and do not need Phaser, a browser, or Ollama.</p>
+
+                <h3>Deterministic simulation testing</h3>
+                <p>Simulation tests construct a <code>World</code>, call <code>step()</code> or <code>advance()</code>, and compare snapshots and events. Because the engine has no wall clock, a test can advance thousands of ticks without waiting. Portability tests fail if simulation sources mention Phaser or browser globals.</p>
+
+                <h3>LLM integration testing</h3>
+                <p>Provider tests inject fetch and abort signals. Orchestrator tests use the simulated double or a fake provider. They check buffering, pause, reset, stale sessions, deadlines, and fallback recording. Live Ollama is not required for <code>npm test</code>.</p>
+            </section>
+
+            <section id="limitations">
+                <h2>12. Current limitations and future direction</h2>
+                <h3>Current limitations</h3>
+                <ul>
+                    <li>Experimental preview with three residents, one village, and no save files.</li>
+                    <li>Walking sprites can pass through each other.</li>
+                    <li>Moods do not change on their own.</li>
+                    <li>Conversation text is capped at 60 characters.</li>
+                    <li>Live model conversations are reliable mainly at 1x.</li>
+                    <li>A production static build cannot call the decision server.</li>
+                    <li>The seeded random generator mentioned in the architecture notes is not implemented.</li>
+                </ul>
+
+                <h3>Not implemented</h3>
+                <p>These are absent from the current code:</p>
+                <ul>
+                    <li>Persistent agent memory</li>
+                    <li>Relationships that change over time</li>
+                    <li>Saved world state</li>
+                    <li>LLM movement or schedule decisions</li>
+                    <li>A backend simulation server or SQLite persistence</li>
+                    <li>A recorded decision replay log</li>
+                </ul>
+
+                <h3>Future direction</h3>
+                <p>The public roadmap is in <a href="pages/roadmap.html">docs/ROADMAP.md</a>. Planned experiments already named there include persistent memory and relationships, a saved simulation backend, broader LLM decisions beyond conversation text, recorded model replies for replay, more residents and places, and audio with a later art pass. This guide does not add new roadmap commitments.</p>
+            </section>
+
+            <section id="credits">
+                <h2>13. Credits and licensing</h2>
+                <h3>Artwork</h3>
+                <p><strong>Art by TheTogi.</strong> The village uses <a href="https://thetogi.itch.io/starter-village-top-down-rpg-pack">Starter Village 2.0.1</a>. The artwork is not covered by the project's MIT license. See the <a href="../../public/ARTWORK-NOTICE.txt">project-specific permission notice</a>, the <a href="../../public/assets/village/LICENSE.txt">original pack license</a>, and the <a href="pages/assets.html">third-party notices</a> for distribution terms.</p>
+
+                <h3>Source code licence</h3>
+                <p>Original AI Tiny Town source code and documentation are licensed under the MIT License. Copyright (c) 2026 Guillaume Letaeron (KarbonLab). The full text is in the root <a href="../../LICENSE"><code>LICENSE</code></a> file.</p>
+                <p>That MIT licence covers the project's own code and documentation. It does not relicense third-party artwork, npm packages, or other separately licensed materials. The Phaser Vite TypeScript template notice is preserved in <a href="../licenses/PHASER_TEMPLATE_MIT.txt"><code>docs/licenses/PHASER_TEMPLATE_MIT.txt</code></a>. The <a href="../licenses/PHASER_RUNTIME_MIT.txt">Phaser runtime MIT notice</a> accompanies the static build. Third-party packages keep their own licences. See <a href="pages/assets.html">docs/ASSETS.md</a>.</p>
+                <p class="footer-note">Official website: <a href="https://karbonlab.dev">https://karbonlab.dev</a></p>
+            </section>
+        </main>
+    </div>
+</body>
+</html>

@@ -1,0 +1,14 @@
+{
+    "automappingRulesFile": "",
+    "commands": [
+    ],
+    "extensionsPath": "extensions",
+    "folders": [
+        ".",
+        "../public/assets/village"
+    ],
+    "properties": [
+    ],
+    "propertyTypes": [
+    ]
+}

@@ -1,0 +1,332 @@
+# AI Tiny Town
+
+AI Tiny Town is an experimental, Tamagotchi-inspired village simulation. A small pixel-art town runs on its own: residents follow daily routines, walk between places, meet, and talk. Language models can suggest what they say. The simulation still decides what actually happens.
+
+This repository is prepared for a first free public experimental release, **v0.1.0 Experimental Preview**, under the [KarbonLab](https://karbonlab.dev) GitHub organization. It is an experiment, not a production game engine.
+
+Official website: [https://karbonlab.dev](https://karbonlab.dev)
+
+## Quick Demo
+
+1. Start Ollama, the decision server, and the game using the [start instructions](#start-and-stop).
+2. Select **Ollama** as the conversation provider.
+3. Select **Schedule**.
+4. Run at **10x** until about **12:30** village time.
+5. Return to **1x**.
+6. Watch Oliver and Arthur meet at the **Inn**. Their scheduled lunch encounter usually falls around **12:44–13:00** village time. Travel and inference timing can affect what you see.
+
+In **Manual** mode, send two residents to the same place. Pause and select a resident to edit their mood, intensity, and opinion in the inspector before they meet. **Rules** mode works without Ollama. Faster speeds can expire a model request and trigger a rules-based line.
+
+### Resident schedules
+
+These are planned time windows. Residents travel when each window opens.
+
+| Resident | Work | Lunch at the Inn | Evening |
+|---|---|---|---|
+| Oliver, farmer | Farm 07:00–12:00 and 13:00–17:00 | 12:00–13:00 | Town square 17:00–20:00 |
+| Clara, merchant | Market 09:00–13:00 and 14:00–18:00 | 13:00–14:00 | Fountain 18:00–21:00 |
+| Arthur, blacksmith | Smithy 08:00–12:00 and 13:00–18:00 | 12:00–13:00 | Inn 18:00–21:00 |
+
+## What the village does
+
+The town is closer to watching a tiny autonomous household than to playing a conventional RPG. You can pause the clock, inspect a resident, send someone to a place, or leave the schedules running and watch the day unfold.
+
+Currently implemented:
+
+- A Tiled village map with terrain, buildings, props, and looping animations
+- Three residents with names, occupations, homes, workplaces, and spawn points
+- Deterministic daily schedules and automatic walking between locations
+- Pathfinding, collision, and standing slots so residents can share a destination
+- Encounters when residents stay near each other
+- Short three-line conversations with speech bubbles and a journal
+- Personality profiles used for dialogue wording
+- Editable moods, intensity, and a short personal opinion
+- An inspector, activity labels, map overlays, and clock controls
+- Three conversation modes: **Rules**, **Simulated**, and **Ollama**
+
+Rules mode is the default and does not need a language model. The page still polls `/api/health` so the HUD can show whether the decision server is available. Simulated mode uses a fixed development line. Ollama mode asks a local decision server for each conversation line. If the model is late, missing, or returns invalid text, the simulation speaks a rules fallback and keeps going.
+
+Not implemented, and not part of this preview:
+
+- Persistent agent memory
+- Relationships that change over time
+- Saved world state
+- LLM movement or schedule decisions
+- A backend simulation server or SQLite persistence
+
+## Technology
+
+| Component | Role |
+|-----------|------|
+| [Phaser](https://docs.phaser.io) 4.0.0 | Browser rendering and input |
+| TypeScript 5.7 | Simulation, client, and decision server |
+| Vite 6.4 | Development server and production build |
+| Vitest | Automated tests |
+| [Ollama](https://ollama.com) | Optional local LLM runtime |
+| [Tiled](https://www.mapeditor.org/) | Map editing |
+
+The project uses Phaser 4. Prefer the [Phaser 4 documentation](https://docs.phaser.io) over Phaser 3 examples.
+
+## Requirements
+
+- [Node.js](https://nodejs.org) 24 with npm. The launch scripts were checked with Node.js 24 on Windows.
+- A current desktop browser.
+- Optional, for Ollama conversations: [Ollama](https://ollama.com) and a machine that can run a small local model such as `qwen2.5:3b`.
+
+Rules mode runs without Ollama.
+
+Windows launch scripts are included. Manual `npm` commands are documented for Windows, macOS, and Linux. Only the Windows path was exercised for this preparation. macOS and Linux have not been tested here.
+
+## Install from a fresh clone
+
+```bash
+git clone https://github.com/KarbonLab/ai-tiny-town.git
+cd ai-tiny-town
+npm ci
+```
+
+### Optional: install the Ollama model
+
+Install Ollama from [https://ollama.com](https://ollama.com), start it, then:
+
+```bash
+ollama pull qwen2.5:3b
+```
+
+The decision server defaults to `qwen2.5:3b` on `http://127.0.0.1:11434`. Another model can be selected with `OLLAMA_MODEL`. Conversation lines are short, but a cold model can still miss the in-game deadline and fall back to rules text.
+
+## Configuration
+
+There are two configuration paths.
+
+**Manual `npm run decisions`** reads process environment variables. It does not load `.env` or `ai-town.config.json`.
+
+| Setting | Default | Purpose |
+|---------|---------|---------|
+| `OLLAMA_BASE_URL` | `http://127.0.0.1:11434` | Ollama HTTP endpoint |
+| `OLLAMA_MODEL` | `qwen2.5:3b` | Model name |
+
+Copy values from [`.env.example`](.env.example) into the shell that starts the decision server.
+
+**Windows launchers** read `ai-town.config.json` when that file exists. They then set `OLLAMA_BASE_URL` and `OLLAMA_MODEL` for the decision server they start. Shell variables are not required for the launchers.
+
+```bash
+copy ai-town.config.example.json ai-town.config.json
+```
+
+On macOS or Linux, use `cp` instead of `copy`. `ai-town.config.json` is ignored by Git.
+
+[`ai-town.config.example.json`](ai-town.config.example.json) documents:
+
+- Ollama endpoint and model
+- Decision server port `8787`
+- Optional SSH tunnel settings for a remote Ollama host. `sshTunnel.enabled` must be the JSON boolean `true` or `false`
+
+This preview keeps the decision server on `127.0.0.1:8787`, because the development proxy is fixed to that port. Vite prefers `8080`. If that port is already taken, Vite may start on the next free port, and the launcher will look for the game on ports `8080` to `8090`.
+
+### Local Ollama
+
+The normal setup is Ollama on the same machine as the game. No SSH tunnel is required.
+
+```text
+OLLAMA_BASE_URL=http://127.0.0.1:11434
+OLLAMA_MODEL=qwen2.5:3b
+```
+
+### Optional remote Ollama
+
+If Ollama runs on another computer, keep that service on loopback and forward it. One common pattern is an SSH local forward:
+
+```bash
+ssh -N -L 127.0.0.1:11435:127.0.0.1:11434 USERNAME@HOST
+```
+
+Then point the decision server at the local tunnel port:
+
+```text
+OLLAMA_BASE_URL=http://127.0.0.1:11435
+```
+
+On Windows, the public launcher can open that tunnel if `ai-town.config.json` sets `sshTunnel.enabled` to the JSON boolean `true` and provides `sshUser` and `sshHost`. If a launcher-owned tunnel is already running, a later start reuses it only when the SSH user, host, port, and local and remote forward ports still match. The launcher uses existing SSH keys and will not prompt for a password. Do not put a password or private key in the config file.
+
+If Ollama is already reachable from this machine without a tunnel, set `ollamaBaseUrl` or `OLLAMA_BASE_URL` to that address, for example `http://OLLAMA_HOST:11434`. Keep Ollama off the public internet.
+
+## Start and stop
+
+### Windows launchers
+
+From the repository root:
+
+| Launcher | What it does |
+|----------|----------------|
+| `start-ai-town.bat` | Checks local Ollama and the configured model, warms the model, starts the decision server and Vite if needed, and opens the game. Starts an SSH tunnel only when the local config enables one. |
+| `start-rules-only.bat` | Starts Vite and opens the game. Ollama is not required. |
+| `ai-town-status.bat` | Shows Ollama, the model, the decision server, Vite, and the optional tunnel. |
+| `stop-ai-town.bat` | Stops only the processes the public launchers started. It does not stop Ollama or unrelated Node or SSH processes. If a recorded process cannot be verified, shutdown is reported as incomplete and that record is kept. |
+
+The first full start needs `npm ci` to have been run already.
+
+### Manual start on Windows, macOS, or Linux
+
+Rules mode:
+
+```bash
+npm ci
+npm run dev
+```
+
+Open the URL printed by Vite, usually `http://localhost:8080`.
+
+Ollama mode, in two terminals:
+
+```bash
+npm run decisions
+```
+
+```bash
+npm run dev
+```
+
+On Windows PowerShell, set a non-default endpoint before `npm run decisions` if needed:
+
+```powershell
+$env:OLLAMA_BASE_URL = "http://127.0.0.1:11434"
+$env:OLLAMA_MODEL = "qwen2.5:3b"
+npm run decisions
+```
+
+On macOS or Linux:
+
+```bash
+export OLLAMA_BASE_URL=http://127.0.0.1:11434
+export OLLAMA_MODEL=qwen2.5:3b
+npm run decisions
+```
+
+Stop the decision server and Vite with Ctrl+C in those terminals. If a Windows launcher started them, use `stop-ai-town.bat`.
+
+The production build is a static site:
+
+```bash
+npm run build
+```
+
+`dist/` can be served as static files. Rules mode still works. Ollama mode needs the development proxy, so a plain static host cannot reach the decision server.
+
+## Controls
+
+### Clock
+
+| Action | Button | Key |
+|--------|--------|-----|
+| Play / pause | `Pause` / `Play` | `Space` |
+| Advance one tick while paused | `Step` | `N` |
+| Speed 1x / 2x / 5x / 10x | `1x` â€¦ `10x` | `1` â€“ `4` |
+| Reset to Day 1, 08:00:00 | `Reset` | `R` |
+
+At 1x the world advances 10 ticks per real second. Each tick is 15 simulated seconds, so one real second is 2 minutes 30 seconds of village time. A full day takes 9 minutes 36 seconds. At 10x a day takes 57.6 seconds.
+
+### Map and inspection
+
+| Action | Button | Key |
+|--------|--------|-----|
+| Pan | | Arrow keys or `W` `A` `S` `D`, or middle-mouse drag |
+| Zoom 1Ã— / 2Ã— / 3Ã— / 4Ã— | | Mouse wheel |
+| Reset camera | `Reset cam` | `Home` |
+| Fit the whole map | `Fit map` | `F` |
+| Tile grid, collision, markers, path | `Grid`, `Collision`, `Markers`, `Path` | `G`, `H`, `M`, `P` |
+| Demonstration routes | `Demo` | |
+| Daily schedules | `Schedule` | |
+| Activity labels | `Activities` | |
+
+Click a resident to inspect them. The inspector can send that resident to a destination, and it can edit mood, intensity, and opinion while the village is paused. The journal lists recent simulation events.
+
+Map editing is described in [`docs/TILED.md`](docs/TILED.md). After changing `maps/village.tmx`, export with `npm run map:export`. That command needs Tiled installed.
+
+## Checks
+
+```bash
+npm run typecheck
+npm test
+```
+
+Tests run in Node.js and do not need Phaser, a browser, or Ollama.
+
+## Troubleshooting
+
+**The page opens, but nobody uses a model.**
+Rules mode is the default. Click **Ollama** after the decision server is running.
+
+**Ollama is down or unreachable.**
+Start Ollama and confirm `http://127.0.0.1:11434/api/version` answers. Then start `npm run decisions`. The village continues with fallback lines if a request fails.
+
+**The model is missing.**
+Run `ollama pull qwen2.5:3b`, or set `OLLAMA_MODEL` to a model you already have.
+
+**The first conversation uses fallback lines.**
+A cold model can take longer than the greeting deadline. Wait for warmup, stay at 1x, and try the next meeting.
+
+**Port 8080 or 8787 is already in use.**
+Stop the leftover AI Tiny Town process, or the other program using that port. The Windows stop script only ends processes it started.
+
+**`npm run decisions` fails on an older Node.js.**
+The decision server uses Node's TypeScript stripping. Use Node.js 24.
+
+**The map looks empty or the scene shows a map error.**
+Confirm `public/assets/maps/village.json` exists. If you edited the `.tmx` file, run `npm run map:export`.
+
+## Known limitations
+
+- Experimental preview. Expect rough edges.
+- Three residents, one village, no save files.
+- Walking sprites can pass through each other.
+- Moods do not change on their own.
+- Conversation text is capped at 60 characters.
+- Live model conversations are reliable mainly at 1x.
+- A production static build cannot call the decision server.
+- Persistent memory, relationships, and LLM action planning are unfinished.
+
+## Planned experiments
+
+These are future directions, not current features:
+
+- Persistent memory and relationships
+- A saved simulation backend
+- Broader LLM decisions beyond conversation text
+- Recorded model replies for replay
+- More residents and places
+- Audio and a later art pass
+
+See [`docs/ROADMAP.md`](docs/ROADMAP.md) for future experiments.
+
+Open the [architecture guide](docs/html/index.html) locally in a browser. After editing the Markdown, run `npm run docs:build` to refresh the linked HTML pages. The build uses the public document allowlist in `scripts/build-docs.mjs`.
+
+## Project layout
+
+| Path | Purpose |
+|------|---------|
+| `src/game/` | Phaser client |
+| `src/simulation/` | Authoritative village rules |
+| `src/agent/` | Conversation providers and orchestration |
+| `server/` | Local decision server |
+| `maps/` | Tiled project and village map |
+| `public/` | Static assets and exported map |
+| `docs/` | Project documentation |
+| `docs/html/index.html` | Standalone architecture and developer guide |
+
+## Asset credits
+
+**Art by TheTogi.** The village uses Starter Village 2.0.1. TheTogi granted
+AI Tiny Town permission to include the artwork files used by the project.
+The artwork is not covered by the project's MIT license. Do not redistribute
+it as a separate asset pack or use it for AI training.
+[Original asset page](https://thetogi.itch.io/starter-village-top-down-rpg-pack)
+· [Public permission thread](https://thetogi.itch.io/starter-village-top-down-rpg-pack#comments)
+· [Artwork notice](public/ARTWORK-NOTICE.txt)
+
+## License
+
+Original AI Tiny Town software and documentation are licensed under the
+[MIT License](LICENSE). Copyright (c) 2026 Guillaume Letaeron (KarbonLab).
+See the [third-party notices](docs/ASSETS.md) for the original artwork terms
+and the Phaser template and runtime licenses.

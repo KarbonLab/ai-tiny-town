@@ -1,0 +1,14 @@
+{
+  "ollamaBaseUrl": "http://127.0.0.1:11434",
+  "ollamaModel": "qwen2.5:3b",
+  "decisionPort": 8787,
+  "sshTunnel": {
+    "enabled": false,
+    "localPort": 11435,
+    "remoteOllamaPort": 11434,
+    "sshUser": "USERNAME",
+    "sshHost": "HOST",
+    "sshPort": 22,
+    "identityFile": ""
+  }
+}

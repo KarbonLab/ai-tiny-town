@@ -1,0 +1,564 @@
+import { Scene } from 'phaser';
+import { DecisionOrchestrator } from '../../agent/DecisionOrchestrator';
+import { advanceGreetingHost } from '../../agent/greetingHost';
+import { HttpGreetingProvider } from '../../agent/HttpGreetingProvider';
+import { SimulatedGreetingProvider } from '../../agent/SimulatedGreetingProvider';
+import { DEFAULT_EMOTIONAL_STATE } from '../../shared/emotions';
+import { formatJournal, type JournalNames } from '../journal/formatJournal';
+import { formatTime } from '../../simulation/SimulationClock';
+import { World } from '../../simulation/World';
+import { CharacterView, createCharacterAnimations, queueCharacterSheets } from '../characters/CharacterView';
+import { CHARACTER_METADATA_KEY, CHARACTER_METADATA_URL, characterClips, type CharacterClip } from '../characters/characterClips';
+import { DomHud, isHudKeyboardTarget } from '../hud/DomHud';
+import { MapCamera } from '../map/MapCamera';
+import { MapDebug } from '../map/MapDebug';
+import { PathOverlay } from '../map/PathOverlay';
+import { parseVillageMap, VILLAGE_MAP_KEY, VILLAGE_MAP_URL, type ParsedVillageMap } from '../map/parseTiledMap';
+import { addUiCamera, syncUiCamera } from '../map/uiCamera';
+import { buildVillageMap, loadVillageTextures } from '../map/VillageMap';
+import { walkMapFromVillage } from '../map/villageWalk';
+
+const BASE_TICKS_PER_SECOND = 10;
+const SPEEDS = [1, 2, 5, 10] as const;
+type Speed = (typeof SPEEDS)[number];
+
+// Frame deltas above this are clamped, so time lost to tab suspension or long stalls is skipped rather than caught up.
+const MAX_FRAME_DELTA_MS = 250;
+
+/**
+ * The only gameplay scene. It owns the `World`, advances it on a fixed-step
+ * accumulator, and draws snapshots. Phaser's frame loop is presentation only:
+ * the simulation clock does not follow wall time, and sprite positions are
+ * never written back into `World`.
+ *
+ * Map JSON is parsed in `create()`. Textures finish later, so village and
+ * character sprites are created only after that load. A parse or texture
+ * failure draws an error panel instead of leaving the canvas blank.
+ *
+ * Conversation proposals are submitted only through `advanceGreetingHost`.
+ * A provider callback may buffer a reply; it must not call the world.
+ */
+export class TownScene extends Scene {
+    private world?: World;
+    private running = true;
+    private speed: Speed = 1;
+    private accumulatorMs = 0;
+    private hud?: DomHud;
+    private journalNames?: JournalNames;
+    private journalSequence = -1;
+    private decisions?: DecisionOrchestrator;
+    private readonly simulatedProvider = new SimulatedGreetingProvider();
+    private readonly httpProvider = new HttpGreetingProvider();
+    private ollamaStatus: 'checking' | 'up' | 'unreachable' | 'down' = 'checking';
+    private nextHealthAt = 0;
+    private healthInFlight = false;
+    private healthAbort?: AbortController;
+    private activitiesVisible = false;
+    private notice = '';
+
+    private map: ParsedVillageMap;
+    private cameraControl: MapCamera;
+    private debug: MapDebug;
+    private paths?: PathOverlay;
+    private pendingWalk?: ReturnType<typeof walkMapFromVillage>;
+    private characters?: CharacterView;
+    private characterClips: CharacterClip[] = [];
+
+    constructor() {
+        super('TownScene');
+    }
+
+    private mapLoadFailure: string | undefined;
+
+    preload() {
+        this.load.json(VILLAGE_MAP_KEY, VILLAGE_MAP_URL);
+        this.load.json(CHARACTER_METADATA_KEY, CHARACTER_METADATA_URL);
+        this.load.on('loaderror', (file: { key: string; src?: string }) => {
+            if (file.key === VILLAGE_MAP_KEY) {
+                this.mapLoadFailure = `Could not load ${VILLAGE_MAP_URL} (${file.src || file.key}).`;
+            } else if (file.key === CHARACTER_METADATA_KEY) {
+                this.mapLoadFailure = `Could not load ${CHARACTER_METADATA_URL} (${file.src || file.key}).`;
+            }
+        });
+    }
+
+    create() {
+        this.releaseHud();
+        this.running = true;
+        this.speed = 1;
+        this.accumulatorMs = 0;
+        this.journalSequence = -1;
+        this.notice = '';
+        this.activitiesVisible = false;
+        this.healthInFlight = false;
+        this.nextHealthAt = 0;
+        this.ollamaStatus = 'checking';
+        this.events.once('shutdown', () => this.releaseHud());
+
+        let mapJson: unknown;
+        try {
+            if (this.mapLoadFailure) {
+                throw new Error(this.mapLoadFailure);
+            }
+            mapJson = this.cache.json.get(VILLAGE_MAP_KEY);
+            if (!mapJson) {
+                throw new Error(`Map JSON failed to load from ${VILLAGE_MAP_URL}.`);
+            }
+            this.map = parseVillageMap(mapJson, VILLAGE_MAP_URL);
+            const metadata = this.cache.json.get(CHARACTER_METADATA_KEY);
+            if (!metadata) {
+                throw new Error(`Character metadata failed to load from ${CHARACTER_METADATA_URL}.`);
+            }
+            const walk = walkMapFromVillage(mapJson, this.map);
+            this.world = new World({
+                markers: this.map.markers.map((marker) => ({
+                    locationId: marker.locationId,
+                    x: marker.x,
+                    y: marker.y,
+                    category: marker.category
+                })),
+                walk,
+                collision: this.map.collision
+            });
+            this.decisions = new DecisionOrchestrator(this.world);
+            this.pendingWalk = walk;
+            this.characterClips = characterClips(metadata, [
+                ...new Set(this.world.snapshot().characters.map((character) => character.artwork))
+            ]);
+        } catch (error) {
+            this.presentMapError(error);
+            return;
+        }
+
+        addUiCamera(this);
+        if (this.pendingWalk) {
+            this.paths = new PathOverlay(
+                this,
+                this.pendingWalk,
+                new Map(this.map.markers.map((marker) => [marker.locationId, { x: marker.x, y: marker.y }]))
+            );
+        }
+        this.debug = new MapDebug(this, this.map);
+        this.cameraControl = new MapCamera(this, this.map.mapWidth, this.map.mapHeight);
+        this.characters = new CharacterView(
+            this,
+            new Map(this.map.markers.map((marker) => [marker.locationId, marker.displayName])),
+            this.map.markers
+                .filter((marker) => marker.category !== 'spawn')
+                .map((marker) => ({ id: marker.locationId, name: marker.displayName }))
+                .sort((left, right) => left.id.localeCompare(right.id)),
+            {
+                goTo: (characterId, locationId) => this.command(() => this.world?.goTo(characterId, locationId)),
+                stop: (characterId) => this.command(() => this.world?.stop(characterId))
+            },
+            this.map.markers.map((marker) => ({ id: marker.locationId, x: marker.x, y: marker.y }))
+        );
+        this.characters.setEmotionalLookup((id) => this.world?.emotionalState(id) ?? DEFAULT_EMOTIONAL_STATE);
+        this.characters.setSelectionListener(() => this.refreshHud());
+        this.characters.setNoticeListener((message) => {
+            this.notice = message;
+            this.refreshHud();
+        });
+        this.createHud();
+        this.bindKeys();
+        this.refreshHud();
+        this.refreshOllamaHealth(true);
+
+        // Map JSON is parsed in create(), but textures finish later. Sprites are created only after that load.
+        queueCharacterSheets(this, this.characterClips);
+        loadVillageTextures(this, this.map, () => {
+            try {
+                buildVillageMap(this, mapJson, this.map);
+                createCharacterAnimations(this, this.characterClips);
+                if (this.world) {
+                    this.characters?.createSprites(this, this.world.snapshot());
+                }
+            } catch (error) {
+                this.presentMapError(error);
+            }
+        });
+    }
+
+    private presentMapError(error: unknown): void {
+        const message = error instanceof Error ? error.message : String(error);
+        console.error(error);
+        const host = document.getElementById('game-container');
+        if (!host) {
+            return;
+        }
+        host.querySelector('#map-error')?.remove();
+        const panel = document.createElement('div');
+        panel.id = 'map-error';
+        const title = document.createElement('h1');
+        title.textContent = 'Map could not be loaded';
+        const body = document.createElement('pre');
+        body.textContent = message;
+        panel.append(title, body);
+        host.append(panel);
+    }
+
+    update(_time: number, delta: number) {
+        syncUiCamera(this);
+        this.cameraControl?.update(delta);
+        const zoom = this.cameras.main.zoom;
+        this.debug?.syncZoom(zoom);
+        this.paths?.syncZoom(zoom);
+
+        if (!this.hud || !this.world) {
+            return;
+        }
+        this.refreshOllamaHealth();
+
+        // One tick is 100 ms at 1x. Several ticks may run in one frame at higher speeds.
+        const msPerTick = 1000 / (BASE_TICKS_PER_SECOND * this.speed);
+        let ticks = 0;
+        if (this.running) {
+            this.accumulatorMs += Math.min(delta, MAX_FRAME_DELTA_MS);
+            ticks = Math.floor(this.accumulatorMs / msPerTick);
+            if (ticks > 0) {
+                this.accumulatorMs -= ticks * msPerTick;
+            }
+        }
+        const sequence = this.world.eventSequence();
+        // Submit buffered replies at the current tick, advance due ticks, then reconcile.
+        // Nothing is submitted between the steps inside `advance`.
+        if (this.decisions) {
+            advanceGreetingHost(this.world, this.decisions, { kind: 'frame', running: this.running, ticks });
+        }
+        if (ticks > 0 || this.world.eventSequence() !== sequence) {
+            this.refreshHud();
+        } else {
+            this.paintDecisions();
+        }
+
+        // Blend between the previous and current simulation positions. The sprite is never written back.
+        this.characters?.present(this.running ? this.accumulatorMs / msPerTick : 1, this.running);
+        if (this.paths?.visible) {
+            this.paths.redraw(this.world.snapshot(), this.characters);
+        }
+    }
+
+    private command(action: () => { ok: boolean; message: string } | undefined): { ok: boolean; message: string } {
+        const result = action() ?? { ok: false, message: 'The world is not ready.' };
+        this.refreshHud();
+        return result;
+    }
+
+    private togglePlay() {
+        const starting = !this.running;
+        this.running = starting;
+        this.accumulatorMs = 0;
+        if (starting && this.world && this.decisions) {
+            advanceGreetingHost(this.world, this.decisions, { kind: 'resume' });
+        }
+        this.refreshHud();
+    }
+
+    private stepOnce() {
+        if (!this.world || !this.decisions || this.running) {
+            return;
+        }
+        advanceGreetingHost(this.world, this.decisions, { kind: 'step' });
+        this.refreshHud();
+    }
+
+    private setSpeed(speed: Speed) {
+        this.speed = speed;
+        this.refreshHud();
+    }
+
+    private resetWorld() {
+        this.world?.reset();
+        this.decisions?.reset();
+        this.accumulatorMs = 0;
+        this.notice = 'Manual.';
+        this.hud?.resetEmotionalEditor();
+        this.refreshHud();
+    }
+
+    private createHud() {
+        const residents = new Map(this.world?.snapshot().characters.map((character) => [character.id, character.name]) ?? []);
+        const places = new Map(this.map.markers.map((marker) => [marker.locationId, marker.displayName]));
+        this.journalNames = {
+            resident: (id) => residents.get(id) ?? id,
+            place: (id) => places.get(id) ?? id
+        };
+        this.hud = new DomHud({
+            play: () => this.togglePlay(),
+            step: () => this.stepOnce(),
+            setSpeed: (speed) => {
+                if ((SPEEDS as readonly number[]).includes(speed)) {
+                    this.setSpeed(speed as Speed);
+                }
+            },
+            reset: () => this.resetWorld(),
+            resetCamera: () => this.cameraControl.reset(),
+            fitMap: () => this.cameraControl.fit(),
+            toggleGrid: () => {
+                this.debug.toggleGrid();
+                this.refreshHud();
+            },
+            toggleCollision: () => {
+                this.debug.toggleCollision();
+                this.refreshHud();
+            },
+            toggleMarkers: () => {
+                this.debug.toggleMarkers();
+                this.refreshHud();
+            },
+            togglePath: () => {
+                this.paths?.toggle();
+                this.refreshHud();
+            },
+            toggleDemo: () => this.toggleDemo(),
+            toggleSchedule: () => this.toggleSchedule(),
+            toggleActivities: () => this.toggleActivities(),
+            useRules: () => {
+                this.decisions?.useRules();
+                this.refreshHud();
+            },
+            useSimulated: () => {
+                this.decisions?.useProvider(this.simulatedProvider);
+                this.refreshHud();
+            },
+            useOllama: () => {
+                this.refreshOllamaHealth(true);
+                this.decisions?.useProvider(this.httpProvider);
+                this.refreshHud();
+            },
+            cycleDestination: () => this.characters?.cycleDestination(),
+            go: () => this.characters?.go(),
+            stop: () => this.characters?.stop(),
+            applyEmotionalState: (residentId, edit) => {
+                const result = this.command(() => this.world?.setEmotionalState(residentId, edit));
+                this.notice = result.message;
+                this.refreshHud();
+                return result.ok;
+            },
+            resetEmotionalState: (residentId) => {
+                const result = this.command(() => this.world?.resetEmotionalState(residentId));
+                this.notice = result.message;
+                this.refreshHud();
+                return result.ok;
+            }
+        });
+    }
+
+    /** Asks the local decision server whether Ollama can be reached. A failure leaves Rules mode usable. */
+    private refreshOllamaHealth(force = false): void {
+        const now = performance.now();
+        if (this.healthInFlight || (!force && now < this.nextHealthAt)) {
+            return;
+        }
+        this.nextHealthAt = now + 5000;
+        this.healthInFlight = true;
+        const controller = new AbortController();
+        this.healthAbort = controller;
+        const timer = window.setTimeout(() => controller.abort(), 1500);
+        void fetch('/api/health', { headers: { accept: 'application/json' }, signal: controller.signal })
+            .then(async (response) => {
+                if (!response.ok) {
+                    this.ollamaStatus = 'down';
+                    return;
+                }
+                const body: unknown = await response.json();
+                if (!body || typeof body !== 'object' || Array.isArray(body)) {
+                    this.ollamaStatus = 'down';
+                    return;
+                }
+                const record = body as { ollama?: unknown; model?: unknown };
+                this.ollamaStatus = record.ollama === 'reachable' ? 'up' : 'unreachable';
+                if (typeof record.model === 'string') {
+                    this.httpProvider.noteModel(record.model);
+                }
+            })
+            .catch(() => {
+                this.ollamaStatus = 'down';
+            })
+            .finally(() => {
+                window.clearTimeout(timer);
+                if (this.healthAbort === controller) {
+                    this.healthAbort = undefined;
+                    this.healthInFlight = false;
+                    this.paintDecisions();
+                }
+            });
+    }
+
+    private releaseHud(): void {
+        this.healthAbort?.abort();
+        this.healthAbort = undefined;
+        this.healthInFlight = false;
+        this.hud?.destroy();
+        this.hud = undefined;
+    }
+
+    private syncJournal(): void {
+        if (!this.hud || !this.world || !this.journalNames) {
+            return;
+        }
+        const sequence = this.world.eventSequence();
+        if (sequence === this.journalSequence) {
+            return;
+        }
+        this.journalSequence = sequence;
+        this.hud.setJournal(formatJournal(this.world.events(), this.journalNames), sequence);
+    }
+
+    private toggleActivities(): void {
+        this.activitiesVisible = !this.activitiesVisible;
+        this.characters?.setActivitiesVisible(this.activitiesVisible);
+        this.refreshHud();
+    }
+
+    private toggleDemo(): void {
+        if (!this.world) {
+            return;
+        }
+        const result = this.world.setDemo(!this.world.snapshot().demo);
+        this.notice = result.message;
+        this.refreshHud();
+    }
+
+    private toggleSchedule(): void {
+        if (!this.world) {
+            return;
+        }
+        const result = this.world.setSchedule(this.world.snapshot().mode !== 'schedule');
+        this.notice = result.message;
+        this.refreshHud();
+    }
+
+    private bindKeys() {
+        const keyboard = this.input.keyboard;
+        if (!keyboard) {
+            return;
+        }
+
+        keyboard.removeCapture('SPACE');
+        keyboard.addCapture(['F', 'G', 'H', 'M', 'P', 'HOME', 'ESC']);
+        keyboard.on('keydown-ESC', (event: KeyboardEvent) => {
+            if (isHudKeyboardTarget(event.target)) {
+                return;
+            }
+            this.characters?.clearSelection();
+        });
+        keyboard.on('keydown-SPACE', (event: KeyboardEvent) => {
+            if (isHudKeyboardTarget(event.target)) {
+                return;
+            }
+            event.preventDefault();
+            this.togglePlay();
+        });
+        keyboard.on('keydown-N', (event: KeyboardEvent) => {
+            if (!isHudKeyboardTarget(event.target)) {
+                this.stepOnce();
+            }
+        });
+        keyboard.on('keydown-R', (event: KeyboardEvent) => {
+            if (!isHudKeyboardTarget(event.target)) {
+                this.resetWorld();
+            }
+        });
+        keyboard.on('keydown-HOME', (event: KeyboardEvent) => {
+            if (!isHudKeyboardTarget(event.target)) {
+                this.cameraControl.reset();
+            }
+        });
+        keyboard.on('keydown-F', (event: KeyboardEvent) => {
+            if (!isHudKeyboardTarget(event.target)) {
+                this.cameraControl.fit();
+            }
+        });
+        keyboard.on('keydown-G', (event: KeyboardEvent) => {
+            if (isHudKeyboardTarget(event.target)) {
+                return;
+            }
+            this.debug.toggleGrid();
+            this.refreshHud();
+        });
+        keyboard.on('keydown-H', (event: KeyboardEvent) => {
+            if (isHudKeyboardTarget(event.target)) {
+                return;
+            }
+            this.debug.toggleCollision();
+            this.refreshHud();
+        });
+        keyboard.on('keydown-M', (event: KeyboardEvent) => {
+            if (isHudKeyboardTarget(event.target)) {
+                return;
+            }
+            this.debug.toggleMarkers();
+            this.refreshHud();
+        });
+        keyboard.on('keydown-P', (event: KeyboardEvent) => {
+            if (isHudKeyboardTarget(event.target)) {
+                return;
+            }
+            this.paths?.toggle();
+            this.refreshHud();
+        });
+        (['ONE', 'TWO', 'THREE', 'FOUR'] as const).forEach((key, index) => {
+            keyboard.on(`keydown-${key}`, (event: KeyboardEvent) => {
+                if (!isHudKeyboardTarget(event.target)) {
+                    this.setSpeed(SPEEDS[index]);
+                }
+            });
+        });
+    }
+
+    private refreshHud() {
+        if (!this.world || !this.hud) {
+            return;
+        }
+        const snapshot = this.world.snapshot();
+        this.characters?.setAwareness(
+            this.world.encounters(),
+            (id) => this.world?.nearbyResidentIds(id) ?? [],
+            this.world.conversations()
+        );
+        this.syncSpeech();
+        this.characters?.sync(snapshot);
+
+        this.hud.setClock({
+            day: snapshot.day,
+            time: formatTime(snapshot),
+            tick: snapshot.tick,
+            running: this.running,
+            speed: this.speed,
+            mode: snapshot.mode
+        });
+        this.hud.setNotice(this.notice);
+        this.hud.setFlags({
+            grid: this.debug.gridVisible,
+            collision: this.debug.collisionVisible,
+            markers: this.debug.markersVisible,
+            path: this.paths?.visible === true,
+            demo: snapshot.demo,
+            schedule: snapshot.mode === 'schedule',
+            activities: this.activitiesVisible
+        });
+        this.hud.setInspector({
+            inspection: this.characters?.currentInspection() ?? null,
+            destinationLabel: this.characters?.destinationLabel() ?? 'To: —',
+            commandsEnabled: snapshot.mode === 'manual' && this.characters?.selection !== null
+        });
+        this.syncJournal();
+        this.paintDecisions();
+    }
+
+    /** Bubbles follow the current conversation speech view, including gaps and reset. */
+    private syncSpeech(): void {
+        if (!this.world || !this.characters) {
+            return;
+        }
+        this.characters.syncSpeech(this.world.conversations());
+    }
+
+    private paintDecisions(): void {
+        if (!this.decisions || !this.hud) {
+            return;
+        }
+        this.hud.setProvider(this.decisions.diagnostics(), this.ollamaStatus);
+    }
+}

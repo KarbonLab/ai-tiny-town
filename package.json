@@ -1,0 +1,35 @@
+{
+  "name": "ai-tiny-town",
+  "description": "A small top-down pixel-art village simulation with autonomous, LLM-assisted NPCs.",
+  "version": "0.1.0",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/KarbonLab/ai-tiny-town.git"
+  },
+  "engines": {
+    "node": "24.x"
+  },
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --config vite/config.dev.mjs",
+    "decisions": "node --experimental-strip-types server/main.ts",
+    "build": "vite build --config vite/config.prod.mjs",
+    "docs:build": "node scripts/build-docs.mjs",
+    "typecheck": "tsc",
+    "test": "vitest run",
+    "map:export": "node scripts/export-map.mjs"
+  },
+  "devDependencies": {
+    "github-slugger": "^2.0.0",
+    "marked": "^18.4.4",
+    "terser": "^5.51.4",
+    "typescript": "~5.7.2",
+    "vite": "^6.4.6",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "phaser": "4.0.0"
+  }
+}

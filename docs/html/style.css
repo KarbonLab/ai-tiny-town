@@ -1,0 +1,263 @@
+:root {
+    --bg: #f4f1ea;
+    --paper: #fffdf8;
+    --ink: #1f1a14;
+    --muted: #5c564c;
+    --line: #d8d0c4;
+    --accent: #3d5a40;
+    --accent-soft: #e4efe4;
+    --code-bg: #1f2420;
+    --code-ink: #e8efe6;
+    --warn: #7a4b12;
+    --warn-bg: #f6ead6;
+    --sidebar: #243028;
+    --sidebar-ink: #e8efe6;
+    --sidebar-muted: #b7c4b4;
+    --focus: #c9842a;
+    --shadow: 0 10px 30px rgba(31, 26, 20, 0.08);
+    --sans: "Segoe UI", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    --mono: Consolas, "Courier New", ui-monospace, monospace;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html {
+    scroll-behavior: smooth;
+}
+
+body {
+    margin: 0;
+    color: var(--ink);
+    background: var(--bg);
+    font-family: var(--sans);
+    line-height: 1.6;
+}
+
+a {
+    color: var(--accent);
+}
+
+a:focus-visible,
+button:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+}
+
+.skip {
+    position: absolute;
+    left: 12px;
+    top: -40px;
+    background: var(--paper);
+    padding: 8px 12px;
+    z-index: 20;
+}
+
+.skip:focus {
+    top: 12px;
+}
+
+.layout {
+    display: grid;
+    grid-template-columns: 260px minmax(0, 1fr);
+    min-height: 100vh;
+}
+
+.sidebar {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow: auto;
+    background: var(--sidebar);
+    color: var(--sidebar-ink);
+    padding: 24px 18px 32px;
+}
+
+.brand {
+    margin: 0 0 6px;
+    font-size: 1.15rem;
+}
+
+.brand-sub {
+    margin: 0 0 20px;
+    color: var(--sidebar-muted);
+    font-size: 0.88rem;
+}
+
+.nav-label {
+    margin: 16px 0 8px;
+    color: var(--sidebar-muted);
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.sidebar nav ol,
+.sidebar nav ul {
+    margin: 0;
+    padding: 0 0 0 18px;
+}
+
+.sidebar a {
+    color: var(--sidebar-ink);
+    text-decoration: none;
+}
+
+.sidebar a:hover,
+.sidebar a[aria-current="page"] {
+    text-decoration: underline;
+}
+
+.content {
+    padding: 32px 40px 64px;
+    overflow-wrap: anywhere;
+}
+
+.hero,
+.document,
+section {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+    padding: 24px 28px;
+    margin: 0 0 22px;
+}
+
+h1,
+h2,
+h3 {
+    line-height: 1.25;
+}
+
+h1 {
+    margin: 0 0 10px;
+    font-size: 2rem;
+}
+
+h2 {
+    margin: 0 0 12px;
+    font-size: 1.45rem;
+}
+
+h3 {
+    margin: 22px 0 8px;
+    font-size: 1.1rem;
+}
+
+p,
+li {
+    max-width: 78ch;
+}
+
+.lede {
+    font-size: 1.08rem;
+    color: var(--muted);
+}
+
+.note,
+.warn {
+    border-radius: 8px;
+    padding: 12px 14px;
+    margin: 14px 0;
+}
+
+.note {
+    background: var(--accent-soft);
+}
+
+.warn {
+    background: var(--warn-bg);
+    color: var(--warn);
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 12px 0 8px;
+    font-size: 0.95rem;
+}
+
+th,
+td {
+    border: 1px solid var(--line);
+    padding: 8px 10px;
+    text-align: left;
+    vertical-align: top;
+}
+
+th {
+    background: #efe8db;
+}
+
+code,
+pre {
+    font-family: var(--mono);
+}
+
+code {
+    font-size: 0.92em;
+}
+
+pre {
+    overflow: auto;
+    background: var(--code-bg);
+    color: var(--code-ink);
+    padding: 14px 16px;
+    border-radius: 8px;
+}
+
+.diagram {
+    margin: 16px 0;
+    overflow: auto;
+    background: #f7f4ee;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 12px;
+}
+
+.diagram svg {
+    display: block;
+    max-width: 100%;
+    height: auto;
+}
+
+.tree {
+    white-space: pre;
+}
+
+.footer-note {
+    color: var(--muted);
+    font-size: 0.92rem;
+}
+
+@media (max-width: 900px) {
+    .layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .sidebar {
+        position: static;
+        height: auto;
+    }
+
+    .content {
+        padding: 18px 14px 40px;
+    }
+
+    .hero,
+    .document,
+    section {
+        padding: 18px 16px;
+    }
+
+    h1 {
+        font-size: 1.6rem;
+    }
+
+    th,
+    td {
+        padding: 6px;
+    }
+}

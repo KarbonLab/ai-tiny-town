@@ -1,0 +1,224 @@
+{
+  "pack": "Starter Village",
+  "version": "2.0.1",
+  "author": "TheTogi",
+  "note": "Frame data copied from the pack metadata for future NPC animation. Combined sheets (*_sheet.png) are the same clips stacked for convenience. Fisherman cast strips use 48x32 frames; every other character clip is 24x32. Tiled and Phaser do not play these yet.",
+  "animations": {
+    "blacksmith/blacksmith_idle_down": {
+      "type": "animation",
+      "frame_w": 24,
+      "frame_h": 32,
+      "frames": 4,
+      "fps": 6,
+      "loop": true,
+      "layout": "horizontal strip"
+    },
+    "blacksmith/blacksmith_walk_down": {
+      "type": "animation",
+      "frame_w": 24,
+      "frame_h": 32,
+      "frames": 6,
+      "fps": 10,
+      "loop": true,
+      "layout": "horizontal strip"
+    },
+    "blacksmith/blacksmith_idle_up": {
+      "type": "animation",
+      "frame_w": 24,
+      "frame_h": 32,
+      "frames": 4,
+      "fps": 6,
+      "loop": true,
+      "layout": "horizontal strip"
+    },
+    "blacksmith/blacksmith_walk_up": {
+      "type": "animation",
+      "frame_w": 24,
+      "frame_h": 32,
+      "frames": 6,
+      "fps": 10,
+      "loop": true,
+      "layout": "horizontal strip"
+    },
+    "blacksmith/blacksmith_idle_left": {
+      "type": "animation",
+      "frame_w": 24,
+      "frame_h": 32,
+      "frames": 4,
+      "fps": 6,
+      "loop": true,
+      "layout": "horizontal strip"
+    },
+    "blacksmith/blacksmith_walk_left": {
+      "type": "animation",
+      "frame_w": 24,
+      "frame_h": 32,
+      "frames": 6,
+      "fps": 10,
+      "loop": true,
+      "layout": "horizontal strip"
+    },
+    "blacksmith/blacksmith_idle_right": {
+      "type": "animation",
+      "frame_w": 24,
+      "frame_h": 32,
+      "frames": 4,
+      "fps": 6,
+      "loop": true,
+      "layout": "horizontal strip"
+    },
+    "blacksmith/blacksmith_walk_right": {
+      "type": "animation",
+      "frame_w": 24,
+      "frame_h": 32,
+      "frames": 6,
+      "fps": 10,
+      "loop": true,
+      "layout": "horizontal strip"
+    },
+    "merchant/merchant_idle_down": {
+      "type": "animation",
+      "frame_w": 24,
+      "frame_h": 32,
+      "frames": 4,
+      "fps": 6,
+      "loop": true,
+      "layout": "horizontal strip"
+    },
+    "merchant/merchant_walk_down": {
+      "type": "animation",
+      "frame_w": 24,
+      "frame_h": 32,
+      "frames": 6,
+      "fps": 10,
+      "loop": true,
+      "layout": "horizontal strip"
+    },
+    "merchant/merchant_idle_up": {
+      "type": "animation",
+      "frame_w": 24,
+      "frame_h": 32,
+      "frames": 4,
+      "fps": 6,
+      "loop": true,
+      "layout": "horizontal strip"
+    },
+    "merchant/merchant_walk_up": {
+      "type": "animation",
+      "frame_w": 24,
+      "frame_h": 32,
+      "frames": 6,
+      "fps": 10,
+      "loop": true,
+      "layout": "horizontal strip"
+    },
+    "merchant/merchant_idle_left": {
+      "type": "animation",
+      "frame_w": 24,
+      "frame_h": 32,
+      "frames": 4,
+      "fps": 6,
+      "loop": true,
+      "layout": "horizontal strip"
+    },
+    "merchant/merchant_walk_left": {
+      "type": "animation",
+      "frame_w": 24,
+      "frame_h": 32,
+      "frames": 6,
+      "fps": 10,
+      "loop": true,
+      "layout": "horizontal strip"
+    },
+    "merchant/merchant_idle_right": {
+      "type": "animation",
+      "frame_w": 24,
+      "frame_h": 32,
+      "frames": 4,
+      "fps": 6,
+      "loop": true,
+      "layout": "horizontal strip"
+    },
+    "merchant/merchant_walk_right": {
+      "type": "animation",
+      "frame_w": 24,
+      "frame_h": 32,
+      "frames": 6,
+      "fps": 10,
+      "loop": true,
+      "layout": "horizontal strip"
+    },
+    "farmer/farmer_idle_down": {
+      "type": "animation",
+      "frame_w": 24,
+      "frame_h": 32,
+      "frames": 4,
+      "fps": 6,
+      "loop": true,
+      "layout": "horizontal strip"
+    },
+    "farmer/farmer_walk_down": {
+      "type": "animation",
+      "frame_w": 24,
+      "frame_h": 32,
+      "frames": 6,
+      "fps": 10,
+      "loop": true,
+      "layout": "horizontal strip"
+    },
+    "farmer/farmer_idle_up": {
+      "type": "animation",
+      "frame_w": 24,
+      "frame_h": 32,
+      "frames": 4,
+      "fps": 6,
+      "loop": true,
+      "layout": "horizontal strip"
+    },
+    "farmer/farmer_walk_up": {
+      "type": "animation",
+      "frame_w": 24,
+      "frame_h": 32,
+      "frames": 6,
+      "fps": 10,
+      "loop": true,
+      "layout": "horizontal strip"
+    },
+    "farmer/farmer_idle_left": {
+      "type": "animation",
+      "frame_w": 24,
+      "frame_h": 32,
+      "frames": 4,
+      "fps": 6,
+      "loop": true,
+      "layout": "horizontal strip"
+    },
+    "farmer/farmer_walk_left": {
+      "type": "animation",
+      "frame_w": 24,
+      "frame_h": 32,
+      "frames": 6,
+      "fps": 10,
+      "loop": true,
+      "layout": "horizontal strip"
+    },
+    "farmer/farmer_idle_right": {
+      "type": "animation",
+      "frame_w": 24,
+      "frame_h": 32,
+      "frames": 4,
+      "fps": 6,
+      "loop": true,
+      "layout": "horizontal strip"
+    },
+    "farmer/farmer_walk_right": {
+      "type": "animation",
+      "frame_w": 24,
+      "frame_h": 32,
+      "frames": 6,
+      "fps": 10,
+      "loop": true,
+      "layout": "horizontal strip"
+    }
+  }
+}

@@ -1,0 +1,377 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<map version="1.11" tiledversion="1.12.2" orientation="orthogonal" renderorder="right-down" width="60" height="34" tilewidth="16" tileheight="16" infinite="0" nextlayerid="7" nextobjectid="154">
+ <tileset firstgid="1" source="tilesets/ground.tsx"/>
+ <tileset firstgid="97" source="tilesets/water.tsx"/>
+ <tileset firstgid="161" source="tilesets/buildings.tsx"/>
+ <tileset firstgid="179" source="tilesets/nature.tsx"/>
+ <tileset firstgid="210" source="tilesets/props.tsx"/>
+ <tileset firstgid="230" source="tilesets/fences.tsx"/>
+ <tileset firstgid="234" source="tilesets/anim_fountain.tsx"/>
+ <tileset firstgid="240" source="tilesets/anim_windmill.tsx"/>
+ <tileset firstgid="248" source="tilesets/anim_forge.tsx"/>
+ <tileset firstgid="260" source="tilesets/anim_chimney_smoke.tsx"/>
+ <tileset firstgid="268" source="tilesets/anim_lamp_post.tsx"/>
+ <tileset firstgid="272" source="tilesets/anim_flag_banner.tsx"/>
+ <tileset firstgid="278" source="tilesets/anim_fireflies.tsx"/>
+ <layer id="1" name="ground" width="60" height="34">
+  <data encoding="csv">
+1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,10,10,10,10,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,10,10,10,10,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,10,10,10,10,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,10,10,10,10,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,10,10,10,10,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,10,10,10,10,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+1,1,1,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,1,1,1,1,1,1,10,10,10,10,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+1,1,1,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,1,1,1,1,1,1,10,10,10,10,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+1,1,1,7,7,7,7,7,7,7,7,7,7,7,7,7,7,7,1,1,1,1,1,1,10,10,10,10,11,11,11,11,11,11,11,11,11,11,11,11,11,11,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,10,10,10,10,11,11,11,11,11,11,11,11,11,11,11,11,11,11,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,10,10,10,10,11,11,11,11,11,11,11,11,11,11,11,11,11,11,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,10,10,10,10,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,10,10,10,10,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,10,10,10,10,10,10,10,10,10,10,10,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,10,10,10,10,10,10,10,10,10,45,10,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,10,10,9,9,9,9,9,9,9,10,10,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,10,10,9,9,9,9,9,9,9,10,10,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+10,10,10,41,45,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,9,35,9,9,9,9,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,
+10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,9,35,35,35,35,35,9,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,
+10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,9,9,35,35,35,35,9,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,10,34,10,10,10,10,10,10,10,10,10,10,10,10,10,34,
+1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,10,10,9,9,35,35,35,35,9,10,10,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,10,10,10,1,1,1,1,1,1,1,
+1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,10,10,9,9,9,9,9,9,9,10,10,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,10,10,10,1,1,1,1,1,1,1,
+1,1,1,1,1,1,1,1,9,9,9,9,9,9,9,9,9,9,9,1,10,10,10,10,10,10,10,10,10,10,10,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,10,10,10,1,1,1,1,1,1,1,
+1,1,1,1,1,1,1,1,9,11,9,9,11,11,9,9,11,11,9,1,39,10,10,10,10,10,10,10,10,10,10,1,6,6,6,6,6,6,6,6,6,6,1,1,1,1,1,1,1,1,10,10,10,1,1,1,1,1,1,1,
+1,1,1,1,1,1,1,1,9,11,9,9,9,9,9,9,11,9,9,1,1,1,1,9,10,10,10,68,68,1,1,1,6,6,6,6,6,6,6,6,6,6,1,1,1,1,1,1,1,1,10,10,10,10,10,10,10,10,10,1,
+1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,9,11,9,1,1,1,1,9,9,10,10,68,1,1,1,1,6,6,6,6,6,6,6,6,6,6,1,1,1,1,1,1,1,1,10,10,10,10,10,10,10,10,10,1,
+1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,9,9,9,11,11,11,9,9,9,10,10,68,1,1,1,1,6,6,6,6,6,6,6,6,6,6,1,1,1,1,1,1,1,1,10,10,10,10,10,10,10,10,10,1,
+1,1,1,1,2,2,2,2,2,1,1,1,1,1,1,1,9,9,11,11,11,11,9,9,9,10,10,68,1,1,1,1,6,6,6,6,6,6,6,6,6,6,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+1,1,1,2,2,2,2,2,2,1,1,1,1,1,1,1,9,9,9,9,9,9,9,9,9,10,10,68,1,1,1,1,6,6,6,6,6,6,6,6,6,6,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,9,10,10,10,68,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,9,10,10,9,68,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,9,10,10,10,68,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,9,10,10,10,68,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,9,10,10,10,68,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1
+</data>
+ </layer>
+ <layer id="2" name="water" width="60" height="34">
+  <data encoding="csv">
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,147,117,117,100,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,151,97,97,109,100,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,119,97,97,97,140,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,150,110,110,158,154,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+</data>
+ </layer>
+ <objectgroup id="3" name="above_ground">
+  <object id="1" name="house_small_red" gid="169" x="16" y="288" width="52" height="62"/>
+  <object id="2" name="tree_oak" gid="202" x="320" y="208" width="40" height="52"/>
+  <object id="6" name="chapel" gid="162" x="576" y="144" width="72" height="120"/>
+  <object id="7" gid="170" x="544" y="288" width="94" height="102"/>
+  <object id="8" gid="167" x="80" y="288" width="52" height="62"/>
+  <object id="9" gid="161" x="560" y="416" width="86" height="86"/>
+  <object id="10" gid="171" x="656" y="288" width="94" height="102"/>
+  <object id="11" gid="172" x="880" y="288" width="48" height="42"/>
+  <object id="12" gid="174" x="816" y="288" width="48" height="42"/>
+  <object id="13" gid="166" x="160" y="368" width="52" height="62"/>
+  <object id="14" gid="168" x="224" y="368" width="52" height="62"/>
+  <object id="15" gid="249" x="864" y="400" width="64" height="54"/>
+  <object id="16" gid="202" x="672" y="416" width="40" height="52"/>
+  <object id="17" gid="202" x="624" y="528" width="40" height="52"/>
+  <object id="18" gid="202" x="304" y="416" width="40" height="52"/>
+  <object id="19" gid="202" x="144" y="240" width="40" height="52"/>
+  <object id="20" gid="202" x="528" y="112" width="40" height="52"/>
+  <object id="21" gid="202" x="768" y="272" width="40" height="52"/>
+  <object id="22" gid="204" x="720" y="112" width="32" height="41"/>
+  <object id="23" gid="204" x="752" y="144" width="32" height="41"/>
+  <object id="24" gid="204" x="752" y="80" width="32" height="41"/>
+  <object id="25" gid="204" x="752" y="112" width="32" height="41"/>
+  <object id="26" gid="204" x="768" y="128" width="32" height="41"/>
+  <object id="27" gid="204" x="784" y="96" width="32" height="41"/>
+  <object id="28" gid="194" x="528" y="496" width="22" height="16"/>
+  <object id="29" gid="194" x="688" y="528" width="22" height="16"/>
+  <object id="30" gid="198" x="832" y="160" width="18" height="14"/>
+  <object id="31" gid="198" x="880" y="112" width="18" height="14"/>
+  <object id="32" gid="198" x="880" y="144" width="18" height="14"/>
+  <object id="34" gid="270" x="512" y="288" width="12" height="34"/>
+  <object id="35" gid="270" x="640" y="288" width="12" height="34"/>
+  <object id="36" gid="270" x="768" y="288" width="12" height="34"/>
+  <object id="37" gid="270" x="464" y="256" width="12" height="34"/>
+  <object id="38" gid="270" x="336" y="256" width="12" height="34"/>
+  <object id="39" gid="270" x="336" y="368" width="12" height="34"/>
+  <object id="40" gid="270" x="464" y="368" width="12" height="34"/>
+  <object id="41" gid="270" x="144" y="288" width="12" height="34"/>
+  <object id="42" gid="270" x="144" y="368" width="12" height="34"/>
+  <object id="43" gid="270" x="288" y="368" width="12" height="34"/>
+  <object id="44" gid="223" x="928" y="288" width="12" height="14"/>
+  <object id="45" gid="224" x="800" y="288" width="12" height="14"/>
+  <object id="46" gid="228" x="416" y="400" width="18" height="22"/>
+  <object id="47" gid="228" x="560" y="144" width="18" height="22"/>
+  <object id="48" gid="183" x="176" y="464" width="16" height="14"/>
+  <object id="49" gid="183" x="128" y="416" width="16" height="14"/>
+  <object id="50" gid="183" x="112" y="448" width="16" height="14"/>
+  <object id="51" gid="183" x="512" y="480" width="16" height="14"/>
+  <object id="52" gid="183" x="224" y="80" width="16" height="14"/>
+  <object id="53" gid="183" x="48" y="64" width="16" height="14"/>
+  <object id="54" gid="201" x="240" y="112" width="44" height="57"/>
+  <object id="55" gid="201" x="32" y="176" width="44" height="57"/>
+  <object id="62" gid="231" x="512" y="464" width="16" height="16"/>
+  <object id="63" gid="231" x="528" y="464" width="16" height="16"/>
+  <object id="64" gid="231" x="544" y="464" width="16" height="16"/>
+  <object id="65" gid="231" x="560" y="464" width="16" height="16"/>
+  <object id="66" gid="231" x="576" y="464" width="16" height="16"/>
+  <object id="67" gid="231" x="592" y="464" width="16" height="16"/>
+  <object id="68" gid="231" x="608" y="464" width="16" height="16"/>
+  <object id="69" gid="231" x="624" y="464" width="16" height="16"/>
+  <object id="70" gid="231" x="640" y="464" width="16" height="16"/>
+  <object id="71" gid="231" x="656" y="464" width="16" height="16"/>
+ </objectgroup>
+ <objectgroup id="6" name="animated_objects">
+  <object id="5" name="fountain" gid="234" x="384" y="320" width="54" height="50"/>
+  <object id="33" gid="240" x="128" y="112" width="86" height="114"/>
+  <object id="56" gid="278" x="320" y="416" width="32" height="32"/>
+  <object id="57" gid="278" x="528" y="112" width="32" height="32"/>
+  <object id="58" gid="278" x="128" y="464" width="32" height="32"/>
+  <object id="59" gid="272" x="480" y="224" width="22" height="36"/>
+  <object id="60" gid="260" x="112" y="224" width="14" height="24"/>
+  <object id="61" gid="260" x="736" y="192" width="14" height="24"/>
+ </objectgroup>
+ <objectgroup id="4" name="collision" tintcolor="#aa0000">
+  <object id="72" name="house_small_red" x="18" y="264" width="48" height="16"/>
+  <object id="73" name="tree_oak" x="336" y="199" width="8" height="8"/>
+  <object id="74" name="chapel" x="582" y="115" width="60" height="16"/>
+  <object id="75" name="inn" x="548" y="259" width="86" height="16"/>
+  <object id="76" name="house_small_blue" x="82" y="264" width="48" height="16"/>
+  <object id="77" name="barn" x="564" y="387" width="78" height="16"/>
+  <object id="78" name="inn_night" x="660" y="259" width="86" height="16"/>
+  <object id="79" name="market_stall_bread" x="882" y="262" width="44" height="16"/>
+  <object id="80" name="market_stall_green" x="818" y="262" width="44" height="16"/>
+  <object id="81" name="house_night_red" x="162" y="344" width="48" height="16"/>
+  <object id="82" name="house_small_green" x="226" y="344" width="48" height="16"/>
+  <object id="83" name="blacksmith_forge_anim" x="866" y="376" width="60" height="16"/>
+  <object id="84" name="tree_oak#16" x="688" y="407" width="8" height="8"/>
+  <object id="85" name="tree_oak#17" x="640" y="519" width="8" height="8"/>
+  <object id="86" name="tree_oak#18" x="320" y="407" width="8" height="8"/>
+  <object id="87" name="tree_oak#19" x="160" y="231" width="8" height="8"/>
+  <object id="88" name="tree_oak#20" x="544" y="103" width="8" height="8"/>
+  <object id="89" name="tree_oak#21" x="784" y="263" width="8" height="8"/>
+  <object id="90" name="tree_oak_small" x="733" y="103" width="6" height="8"/>
+  <object id="91" name="tree_oak_small#23" x="765" y="135" width="6" height="8"/>
+  <object id="92" name="tree_oak_small#24" x="765" y="71" width="6" height="8"/>
+  <object id="93" name="tree_oak_small#25" x="765" y="103" width="6" height="8"/>
+  <object id="94" name="tree_oak_small#26" x="781" y="119" width="6" height="8"/>
+  <object id="95" name="tree_oak_small#27" x="797" y="87" width="6" height="8"/>
+  <object id="96" name="rock_large" x="529" y="484" width="20" height="12"/>
+  <object id="97" name="rock_large#29" x="689" y="516" width="20" height="12"/>
+  <object id="98" name="stump" x="833" y="151" width="16" height="8"/>
+  <object id="99" name="stump#31" x="881" y="103" width="16" height="8"/>
+  <object id="100" name="stump#32" x="881" y="135" width="16" height="8"/>
+  <object id="101" name="lamp_post" x="514" y="281" width="8" height="6"/>
+  <object id="102" name="lamp_post#35" x="642" y="281" width="8" height="6"/>
+  <object id="103" name="lamp_post#36" x="770" y="281" width="8" height="6"/>
+  <object id="104" name="lamp_post#37" x="466" y="249" width="8" height="6"/>
+  <object id="105" name="lamp_post#38" x="338" y="249" width="8" height="6"/>
+  <object id="106" name="lamp_post#39" x="338" y="361" width="8" height="6"/>
+  <object id="107" name="lamp_post#40" x="466" y="361" width="8" height="6"/>
+  <object id="108" name="lamp_post#41" x="146" y="281" width="8" height="6"/>
+  <object id="109" name="lamp_post#42" x="146" y="361" width="8" height="6"/>
+  <object id="110" name="lamp_post#43" x="290" y="361" width="8" height="6"/>
+  <object id="111" name="pot_blue" x="929" y="281" width="10" height="6"/>
+  <object id="112" name="pot_clay" x="801" y="281" width="10" height="6"/>
+  <object id="113" name="signpost" x="423" y="390" width="5" height="10"/>
+  <object id="114" name="signpost#47" x="567" y="134" width="5" height="10"/>
+  <object id="115" name="bush_round" x="178" y="456" width="12" height="8"/>
+  <object id="116" name="bush_round#49" x="130" y="408" width="12" height="8"/>
+  <object id="117" name="bush_round#50" x="114" y="440" width="12" height="8"/>
+  <object id="118" name="bush_round#51" x="514" y="472" width="12" height="8"/>
+  <object id="119" name="bush_round#52" x="226" y="72" width="12" height="8"/>
+  <object id="120" name="bush_round#53" x="50" y="56" width="12" height="8"/>
+  <object id="121" name="tree_apple" x="258" y="103" width="8" height="8"/>
+  <object id="122" name="tree_apple#55" x="50" y="167" width="8" height="8"/>
+  <object id="123" name="fence_h" x="512" y="452" width="16" height="8"/>
+  <object id="124" name="fence_h#63" x="528" y="452" width="16" height="8"/>
+  <object id="125" name="fence_h#64" x="544" y="452" width="16" height="8"/>
+  <object id="126" name="fence_h#65" x="560" y="452" width="16" height="8"/>
+  <object id="127" name="fence_h#66" x="576" y="452" width="16" height="8"/>
+  <object id="128" name="fence_h#67" x="592" y="452" width="16" height="8"/>
+  <object id="129" name="fence_h#68" x="608" y="452" width="16" height="8"/>
+  <object id="130" name="fence_h#69" x="624" y="452" width="16" height="8"/>
+  <object id="131" name="fence_h#70" x="640" y="452" width="16" height="8"/>
+  <object id="132" name="fence_h#71" x="656" y="452" width="16" height="8"/>
+  <object id="133" name="fountain" x="388" y="304" width="46" height="14"/>
+  <object id="134" name="windmill_anim" x="150" y="83" width="41" height="16"/>
+  <object id="135" name="flag_banner" x="482" y="214" width="6" height="8"/>
+ </objectgroup>
+ <objectgroup id="5" name="markers">
+  <object id="136" name="home_farmer" type="residential" x="42" y="296">
+   <properties>
+    <property name="category" value="residential"/>
+    <property name="displayName" value="Farmer home"/>
+    <property name="locationId" value="home_farmer"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="137" name="home_villager" type="residential" x="106" y="296">
+   <properties>
+    <property name="category" value="residential"/>
+    <property name="displayName" value="Blue house"/>
+    <property name="locationId" value="home_villager"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="138" name="home_blacksmith" type="residential" x="186" y="376">
+   <properties>
+    <property name="category" value="residential"/>
+    <property name="displayName" value="Blacksmith home"/>
+    <property name="locationId" value="home_blacksmith"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="139" name="home_merchant" type="residential" x="250" y="376">
+   <properties>
+    <property name="category" value="residential"/>
+    <property name="displayName" value="Merchant home"/>
+    <property name="locationId" value="home_merchant"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="140" name="farm" type="workplace" x="48" y="136">
+   <properties>
+    <property name="category" value="workplace"/>
+    <property name="displayName" value="Farm"/>
+    <property name="locationId" value="farm"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="141" name="barn" type="workplace" x="603" y="432">
+   <properties>
+    <property name="category" value="workplace"/>
+    <property name="displayName" value="Barn"/>
+    <property name="locationId" value="barn"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="142" name="market" type="workplace" x="872" y="296">
+   <properties>
+    <property name="category" value="workplace"/>
+    <property name="displayName" value="Market"/>
+    <property name="locationId" value="market"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="143" name="smithy" type="workplace" x="896" y="416">
+   <properties>
+    <property name="category" value="workplace"/>
+    <property name="displayName" value="Smithy"/>
+    <property name="locationId" value="smithy"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="144" name="windmill" type="workplace" x="171" y="128">
+   <properties>
+    <property name="category" value="workplace"/>
+    <property name="displayName" value="Windmill"/>
+    <property name="locationId" value="windmill"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="145" name="woodland" type="workplace" x="736" y="168">
+   <properties>
+    <property name="category" value="workplace"/>
+    <property name="displayName" value="Woodland"/>
+    <property name="locationId" value="woodland"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="146" name="town_square" type="social" x="411" y="336">
+   <properties>
+    <property name="category" value="social"/>
+    <property name="displayName" value="Town square"/>
+    <property name="locationId" value="town_square"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="147" name="fountain" type="social" x="368" y="312">
+   <properties>
+    <property name="category" value="social"/>
+    <property name="displayName" value="Fountain"/>
+    <property name="locationId" value="fountain"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="148" name="inn" type="social" x="591" y="300">
+   <properties>
+    <property name="category" value="social"/>
+    <property name="displayName" value="Inn"/>
+    <property name="locationId" value="inn"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="149" name="chapel" type="social" x="612" y="160">
+   <properties>
+    <property name="category" value="social"/>
+    <property name="displayName" value="Chapel"/>
+    <property name="locationId" value="chapel"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="150" name="pond" type="social" x="200" y="488">
+   <properties>
+    <property name="category" value="social"/>
+    <property name="displayName" value="Pond"/>
+    <property name="locationId" value="pond"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="151" name="spawn_farmer" type="spawn" x="42" y="304">
+   <properties>
+    <property name="category" value="spawn"/>
+    <property name="displayName" value="Farmer spawn"/>
+    <property name="locationId" value="spawn_farmer"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="152" name="spawn_merchant" type="spawn" x="266" y="376">
+   <properties>
+    <property name="category" value="spawn"/>
+    <property name="displayName" value="Merchant spawn"/>
+    <property name="locationId" value="spawn_merchant"/>
+   </properties>
+   <point/>
+  </object>
+  <object id="153" name="spawn_blacksmith" type="spawn" x="202" y="376">
+   <properties>
+    <property name="category" value="spawn"/>
+    <property name="displayName" value="Blacksmith spawn"/>
+    <property name="locationId" value="spawn_blacksmith"/>
+   </properties>
+   <point/>
+  </object>
+ </objectgroup>
+</map>
