@@ -38,6 +38,34 @@ docs/LLM_INFRASTRUCTURE.md
 *.sln
 *.sw?
 
+# Private planning workspaces, Cursor local files, and agent output.
+# Keep these patterns specific so public docs, tests, and tooling stay tracked.
+*-private/
+*.code-workspace
+.cursor/
+agent-transcripts/
+.agent-transcripts/
+
+# Internal planning, handoff, audit, and release-validation artifacts.
+MASTER_PLAN.md
+DEVELOPMENT_POLICY.md
+COMMUNITY_FEEDBACK.md
+REPOSITORY_REFERENCE.md
+handoffs/
+audits/
+milestones/
+release-changed-files.txt
+release-artwork-manifest.txt
+clean-validation/
+
+# Extra local credentials and key material. Example files remain tracked.
+*.pem
+*.p12
+*.pfx
+id_rsa
+id_ed25519
+id_ecdsa
+
 # Starter Village release files approved for this project.
 # Reapply the wildcard in each reopened directory to keep other pack files ignored.
 /public/assets/village/*

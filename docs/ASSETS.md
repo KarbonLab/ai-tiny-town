@@ -15,8 +15,10 @@ pack or use it for AI training.
 - [Original artwork license](../public/assets/village/LICENSE.txt), preserved verbatim with its other applicable terms
 
 The artwork directory contains 29 map PNGs, 24 resident animation strips,
-character animation metadata, and the original artwork license. The game
-uses system fonts. The release has no bundled audio or model weights.
+character animation metadata, and the original artwork license. The approved
+v0.1.0 inventory and SHA-256 hashes are recorded in
+[`docs/approved-artwork.json`](approved-artwork.json). The game uses system
+fonts. The release has no bundled audio or model weights.
 
 ## Software
 

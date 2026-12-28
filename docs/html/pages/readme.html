@@ -332,9 +332,21 @@ npm run decisions
 <p>Click a resident to inspect them. The inspector can send that resident to a destination, and it can edit mood, intensity, and opinion while the village is paused. The journal lists recent simulation events.</p>
 <p>Map editing is described in <a href="tiled.html"><code>docs/TILED.md</code></a>. After changing <code>maps/village.tmx</code>, export with <code>npm run map:export</code>. That command needs Tiled installed.</p>
 <h2 id="checks">Checks</h2>
-<pre><code class="language-bash">npm run typecheck
+<pre><code class="language-bash">npm run validate:repository
+npm run typecheck
 npm test
 </code></pre>
+<p><code>npm run validate:repository</code> checks tracked files, and untracked files that
+Git would not ignore, for private planning documents, local configuration,
+credential-like content, unauthorized artwork, and artwork hash mismatches.
+To inspect the proposed staged commit instead of the working tree:</p>
+<pre><code class="language-bash">npm run validate:repository:staged
+</code></pre>
+<p>An optional local pre-commit hook can run that staged check:</p>
+<pre><code class="language-bash">npm run hooks:install
+</code></pre>
+<p>The installer does not replace an existing unrelated hook and does not change
+global Git configuration. Pushing remains a separate explicit step.</p>
 <p>Tests run in Node.js and do not need Phaser, a browser, or Ollama.</p>
 <h2 id="troubleshooting">Troubleshooting</h2>
 <p><strong>The page opens, but nobody uses a model.</strong>

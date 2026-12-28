@@ -505,10 +505,12 @@ OLLAMA_MODEL=qwen2.5:3b</code></pre>
                 </ul>
 
                 <h3>Commands</h3>
-                <pre><code>npm run typecheck
+                <pre><code>npm run validate:repository
+npm run typecheck
 npm test
 npm run build</code></pre>
-                <p>Tests run in Node.js and do not need Phaser, a browser, or Ollama.</p>
+                <p>Repository validation checks publication safeguards, including private files, local configuration, and the approved artwork manifest. Tests run in Node.js and do not need Phaser, a browser, or Ollama.</p>
+                <p>Use <code>npm run validate:repository:staged</code> to inspect the Git index. The optional hook installer is <code>npm run hooks:install</code>.</p>
 
                 <h3>Deterministic simulation testing</h3>
                 <p>Simulation tests construct a <code>World</code>, call <code>step()</code> or <code>advance()</code>, and compare snapshots and events. Because the engine has no wall clock, a test can advance thousands of ticks without waiting. Portability tests fail if simulation sources mention Phaser or browser globals.</p>

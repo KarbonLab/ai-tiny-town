@@ -246,9 +246,28 @@ Map editing is described in [`docs/TILED.md`](docs/TILED.md). After changing `ma
 ## Checks
 
 ```bash
+npm run validate:repository
 npm run typecheck
 npm test
 ```
+
+`npm run validate:repository` checks tracked files, and untracked files that
+Git would not ignore, for private planning documents, local configuration,
+credential-like content, unauthorized artwork, and artwork hash mismatches.
+To inspect the proposed staged commit instead of the working tree:
+
+```bash
+npm run validate:repository:staged
+```
+
+An optional local pre-commit hook can run that staged check:
+
+```bash
+npm run hooks:install
+```
+
+The installer does not replace an existing unrelated hook and does not change
+global Git configuration. Pushing remains a separate explicit step.
 
 Tests run in Node.js and do not need Phaser, a browser, or Ollama.
 

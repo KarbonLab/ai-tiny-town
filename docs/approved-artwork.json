@@ -1,0 +1,238 @@
+{
+  "release": "v0.1.0",
+  "algorithm": "sha256",
+  "attribution": "Art by TheTogi",
+  "pack": "Starter Village 2.0.1",
+  "license": "public/assets/village/LICENSE.txt",
+  "notice": "public/ARTWORK-NOTICE.txt",
+  "source": "https://thetogi.itch.io/starter-village-top-down-rpg-pack",
+  "permission": "https://thetogi.itch.io/starter-village-top-down-rpg-pack#comments",
+  "notes": [
+    "The artwork is not covered by the project MIT software license.",
+    "Do not redistribute the artwork as a separate asset pack or use it for AI training.",
+    "This inventory is the authorized v0.1.0 public artwork set. Do not expand it without permission and an allowlist update.",
+    "SHA-256 hashes are computed from published file bytes. Text files use LF line endings."
+  ],
+  "files": [
+    {
+      "path": "public/assets/village/animations/chimney_smoke.png",
+      "sha256": "c9eab9c3e0f4196e7f8ee5bbdad491b6c74c18807b61655e8483be2473e015f6"
+    },
+    {
+      "path": "public/assets/village/animations/fireflies.png",
+      "sha256": "b93fe44dd1b5869914404600e4383fe341e99e73ec93557aec6c51b5695d8ce8"
+    },
+    {
+      "path": "public/assets/village/animations/flag_banner.png",
+      "sha256": "94be053c6b94fbd1517fd261dca64c2f31d14422df8d6103e276609c881d581b"
+    },
+    {
+      "path": "public/assets/village/animations/lamp_post.png",
+      "sha256": "05f674b62aebf036c5ec9a4376a1dd5d78ef6230d19696cb3b748d73d870663f"
+    },
+    {
+      "path": "public/assets/village/buildings/barn.png",
+      "sha256": "5e126ee258e5e8dff595708f61801b11c4d77974ed31d67dbe6a288dd9fd53a0"
+    },
+    {
+      "path": "public/assets/village/buildings/blacksmith_forge_anim.png",
+      "sha256": "420d260eea61050378d621c32e005348d3f98fd65e0a0c9b7f711953a07be11c"
+    },
+    {
+      "path": "public/assets/village/buildings/chapel.png",
+      "sha256": "26a156e247483d9c9c1ed2adf818749966b0f2b4210b7d75f4ab9b873f7e925a"
+    },
+    {
+      "path": "public/assets/village/buildings/fountain_anim.png",
+      "sha256": "adff5abb778144fdb7fb64e0b483a1a80393fb5eed8fd53ad56c34ce33143989"
+    },
+    {
+      "path": "public/assets/village/buildings/house_night_red.png",
+      "sha256": "6f74d056d3b7e810f03726ac2ace55eb5eab5e0ace5e08fc801f31ba1f7209b5"
+    },
+    {
+      "path": "public/assets/village/buildings/house_small_blue.png",
+      "sha256": "6bfd72ef02f5967aec53b2cf659c435566330fe6314727b4ebd62c9bd8384f0f"
+    },
+    {
+      "path": "public/assets/village/buildings/house_small_green.png",
+      "sha256": "07e04ec5fe2a84f6d8053f20413e8a02a61a05ac9a336709191c055c1b246f13"
+    },
+    {
+      "path": "public/assets/village/buildings/house_small_red.png",
+      "sha256": "b6e624b276cc414466893acd11084354b289c1d31e5704898844a34883d4f781"
+    },
+    {
+      "path": "public/assets/village/buildings/inn_night.png",
+      "sha256": "4b3a1056d2a84d27bded017ced9e383d5a2f7cc58859947e509b16808713697f"
+    },
+    {
+      "path": "public/assets/village/buildings/inn.png",
+      "sha256": "35a6a2cd498bbbb63b5edd0634c0a77e1d7907ec54dff392f73804bd19508872"
+    },
+    {
+      "path": "public/assets/village/buildings/market_stall_bread.png",
+      "sha256": "18b4403f391a2d272ef5de54a920c1e77a0df3085d0bd2376918fd434f9441dd"
+    },
+    {
+      "path": "public/assets/village/buildings/market_stall_green.png",
+      "sha256": "572e1a0b324c005703c601a76e0e24f313e627adcf110d2cf7cf28f89d858524"
+    },
+    {
+      "path": "public/assets/village/buildings/windmill_anim.png",
+      "sha256": "b3c00ad54786bfd9d519a0149175dfa530c37258a99c2325da5f7e36667e6d81"
+    },
+    {
+      "path": "public/assets/village/characters/blacksmith/blacksmith_idle_down.png",
+      "sha256": "64f75f5d4430bac809cfb90834e5fa4542fe8e79e853171041543974673b84b6"
+    },
+    {
+      "path": "public/assets/village/characters/blacksmith/blacksmith_idle_left.png",
+      "sha256": "8298a92225e9c7c28bbb57420d9868e20eb9a1a99902323d40baeb4a2639ca67"
+    },
+    {
+      "path": "public/assets/village/characters/blacksmith/blacksmith_idle_right.png",
+      "sha256": "559b109bb864a15ee3776cb4ef48b85c60da25cde2ce5fd79c1e34bbaa945eba"
+    },
+    {
+      "path": "public/assets/village/characters/blacksmith/blacksmith_idle_up.png",
+      "sha256": "0784ec6b1121e42b7514733ded3a9c72ff3618a638f13b7d9e655930d8a1415e"
+    },
+    {
+      "path": "public/assets/village/characters/blacksmith/blacksmith_walk_down.png",
+      "sha256": "5f02474c6dfb18edb2170ad7ad15810ea4d7adfd8249910c09a7bd911cdd023e"
+    },
+    {
+      "path": "public/assets/village/characters/blacksmith/blacksmith_walk_left.png",
+      "sha256": "7e04dc28901c6b928e681dcf422487a6d456c3878e3d489c30d54d648c4c7edf"
+    },
+    {
+      "path": "public/assets/village/characters/blacksmith/blacksmith_walk_right.png",
+      "sha256": "73b6165b0abd242e92b66456f8a6c4ef01ecd5a5be42a53b521f42954aae6bd3"
+    },
+    {
+      "path": "public/assets/village/characters/blacksmith/blacksmith_walk_up.png",
+      "sha256": "cd7b50d92b6f57b88f43e24f441b37ab905f538c1a5924da354258ea0a9b177e"
+    },
+    {
+      "path": "public/assets/village/characters/farmer/farmer_idle_down.png",
+      "sha256": "b645647d5360fd325dd71da7b6eafb25397f01fdc2e2d81943137dbd118f25a6"
+    },
+    {
+      "path": "public/assets/village/characters/farmer/farmer_idle_left.png",
+      "sha256": "82070d86897377cb62bdbcb653e18afcc8793c2daabb823a05d15b95d8c2a9e4"
+    },
+    {
+      "path": "public/assets/village/characters/farmer/farmer_idle_right.png",
+      "sha256": "b521d9c3dffc681fd4fd0b81ddab6f4506bde1551d73a251a7013aea32ccee30"
+    },
+    {
+      "path": "public/assets/village/characters/farmer/farmer_idle_up.png",
+      "sha256": "cc32d82786d9e8a1cf621a3f426e5f651ac90a80203ac1b4d34ac26daa1b8285"
+    },
+    {
+      "path": "public/assets/village/characters/farmer/farmer_walk_down.png",
+      "sha256": "c74b3defbc7d835050d535cf533f269977eed480d7cc4a7ff3309c499e148877"
+    },
+    {
+      "path": "public/assets/village/characters/farmer/farmer_walk_left.png",
+      "sha256": "de7fa21098408e9ed0748cc6eae430bb0e1710f762a6ede2bc9e00009a0ef725"
+    },
+    {
+      "path": "public/assets/village/characters/farmer/farmer_walk_right.png",
+      "sha256": "259298d6da31744ec7097eb57be62fb93d6c6fe74dbefb8772a598026f4a0cc5"
+    },
+    {
+      "path": "public/assets/village/characters/farmer/farmer_walk_up.png",
+      "sha256": "62d7ade1cd863b69a8b1dac21d4ece3c2b16026d4861fe7a2976de2339e7202e"
+    },
+    {
+      "path": "public/assets/village/characters/merchant/merchant_idle_down.png",
+      "sha256": "d5283edd89c7a78bd8c4c5049e6786a2f5c94eecbf71c30b7e318f147aea9c09"
+    },
+    {
+      "path": "public/assets/village/characters/merchant/merchant_idle_left.png",
+      "sha256": "738b5dffc47b1b69795698941e5835fc78b525efb14ab97f5e73ece1da5a52ff"
+    },
+    {
+      "path": "public/assets/village/characters/merchant/merchant_idle_right.png",
+      "sha256": "7be2e0993bce1ac4a40c9f24ffa9dc1bc5e40dfe576ece8a2cc7c201a883695c"
+    },
+    {
+      "path": "public/assets/village/characters/merchant/merchant_idle_up.png",
+      "sha256": "ac8b302459d869d8ede411d3b9259fd015a69257fe8f2e892a34a8aeb2dfa315"
+    },
+    {
+      "path": "public/assets/village/characters/merchant/merchant_walk_down.png",
+      "sha256": "7ca798575af80fc5142ac1a0e422fed45225264e698eabfefc0b7e2e8c33d1eb"
+    },
+    {
+      "path": "public/assets/village/characters/merchant/merchant_walk_left.png",
+      "sha256": "1ab9077ca73350f73a3e63206f2340f13ae698bc67dc5362420bc3408caa3bcb"
+    },
+    {
+      "path": "public/assets/village/characters/merchant/merchant_walk_right.png",
+      "sha256": "10611179b7713c658d938d0952076d40ac298346971acc7b8fb0c22cc9cdcb06"
+    },
+    {
+      "path": "public/assets/village/characters/merchant/merchant_walk_up.png",
+      "sha256": "b2197523d908fa23743435493c3a43488314ec4d6ccb84c73b49e9a994d45213"
+    },
+    {
+      "path": "public/assets/village/characters/metadata.json",
+      "sha256": "80dc68902903845406ef84cbb10d0c26e2fc5f25a2c0f42d6cb5d74db6fcb2bb"
+    },
+    {
+      "path": "public/assets/village/LICENSE.txt",
+      "sha256": "9ce0d9967a2e5c8843832f3f77b163c508783622febad176d8e4f72222d42ce0"
+    },
+    {
+      "path": "public/assets/village/nature/bush_round.png",
+      "sha256": "7de527dadd83a9f36095992a62afd1a8a9ac922b919cb61b977ebf75e3a09b60"
+    },
+    {
+      "path": "public/assets/village/nature/rock_large.png",
+      "sha256": "ab67bcde8ad77268cb497d6a3a2c4512b0c5c0635682ee36f956ff12065c447b"
+    },
+    {
+      "path": "public/assets/village/nature/stump.png",
+      "sha256": "d84c67fc5cfb52c422bc6e0b3cb705234575f22ba80fd2f9d3e24d9572192ac5"
+    },
+    {
+      "path": "public/assets/village/nature/tree_apple.png",
+      "sha256": "9cc99c566e488da437aa274d483f8a0ea47aab1ac9106a878f4d10659d95fd0f"
+    },
+    {
+      "path": "public/assets/village/nature/tree_oak_small.png",
+      "sha256": "929249f342e0c438bfc47d78911d119744f9c733d1032c79d0925a770225763e"
+    },
+    {
+      "path": "public/assets/village/nature/tree_oak.png",
+      "sha256": "933e2f08c29115d2b302a131d11290d89912704c764d367b9a8efb7a05924c2c"
+    },
+    {
+      "path": "public/assets/village/props/fence_h.png",
+      "sha256": "7e7f0b277129f3b87f1fb9984600b6becfa3af8f9f4e0ae388abad1763bede00"
+    },
+    {
+      "path": "public/assets/village/props/pot_blue.png",
+      "sha256": "53275178c815604ecfeb9e064dc6756cb0b43b5f1d7ca0e54f2bb5a4dc5570f5"
+    },
+    {
+      "path": "public/assets/village/props/pot_clay.png",
+      "sha256": "fc4099192e84e26381d7cd2753642e53a56e449cf135ee43ea6be1a424a68ed9"
+    },
+    {
+      "path": "public/assets/village/props/signpost.png",
+      "sha256": "4d3123778af672b75e82b91c428f6fe6507de7fe8a5ba0ea77baa9603333563d"
+    },
+    {
+      "path": "public/assets/village/tilesets/ground_tileset.png",
+      "sha256": "2f5681f6f1ed7ee3e60343b01631b621caad8732918084281da49122263de05f"
+    },
+    {
+      "path": "public/assets/village/tilesets/water_tileset_animated.png",
+      "sha256": "93256c8c894fa4d41dc91ddce24c9b249d11fb01d0c9f7ea3f8259b17cbe9676"
+    }
+  ]
+}

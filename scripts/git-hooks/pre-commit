@@ -1,0 +1,15 @@
+#!/bin/sh
+# AI Tiny Town optional pre-commit hook
+# Installed by: npm run hooks:install
+# This hook validates staged Git index contents. It does not push.
+
+repo_root=$(git rev-parse --show-toplevel) || exit 1
+cd "$repo_root" || exit 1
+
+if command -v node >/dev/null 2>&1; then
+    node scripts/validate-repository.mjs --staged
+    exit $?
+fi
+
+echo "Node.js is required to run the AI Tiny Town pre-commit validator." >&2
+exit 1

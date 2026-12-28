@@ -19,6 +19,9 @@
     "docs:build": "node scripts/build-docs.mjs",
     "typecheck": "tsc",
     "test": "vitest run",
+    "validate:repository": "node scripts/validate-repository.mjs",
+    "validate:repository:staged": "node scripts/validate-repository.mjs --staged",
+    "hooks:install": "node scripts/install-git-hooks.mjs",
     "map:export": "node scripts/export-map.mjs"
   },
   "devDependencies": {
