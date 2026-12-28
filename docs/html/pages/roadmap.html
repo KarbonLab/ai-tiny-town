@@ -18,6 +18,8 @@
                     <li><a href="../index.html">Architecture guide</a></li>
                     <li><a href="readme.html">README</a></li>
                     <li><a href="roadmap.html" aria-current="page">Roadmap</a></li>
+                    <li><a href="changelog.html">Changelog</a></li>
+                    <li><a href="contributing.html">Contributing</a></li>
                     <li><a href="assets.html">Assets</a></li>
                     <li><a href="tiled.html">Tiled workflow</a></li>
                 </ul>
@@ -26,18 +28,34 @@
         <main class="content" id="doc-content" tabindex="-1">
             <article class="document">
 <h1 id="roadmap">Roadmap</h1>
-<p>The v0.1.0 Experimental Preview has one village, three residents with daily
-schedules, and short conversations. Rules mode runs locally without a model.
-Ollama can supply dialogue while the simulation controls when residents move,
-meet, and speak.</p>
-<h2 id="future-experiments">Future experiments</h2>
+<p>This roadmap describes public development directions. It does not set release
+dates.</p>
+<h2 id="completed">Completed</h2>
+<p>The current public release is <strong>v0.1.0 Experimental Preview</strong>. It already
+includes:</p>
 <ul>
-<li>Save and restore the village state.</li>
-<li>Explore resident memory and relationships that develop over time.</li>
-<li>Record accepted model replies so a session can be replayed.</li>
-<li>Add residents and locations as the simulation supports them.</li>
-<li>Explore a wider range of model suggestions with explicit simulation rules
-and deterministic fallbacks.</li>
+<li>A deterministic village simulation.</li>
+<li>Daily schedules and encounters.</li>
+<li>Personalities, emotions, and local LLM conversations.</li>
+</ul>
+<p>The simulation remains authoritative. A language model may suggest spoken
+lines. Rules mode runs without a model.</p>
+<h2 id="planned">Planned</h2>
+<p>These items are planned. They are not implemented in the current release:</p>
+<ul>
+<li>Persistent village state.</li>
+<li>Individual relationships.</li>
+<li>Compact individual memories.</li>
+<li>Emotional influence between residents.</li>
+<li>Needs and motivations.</li>
+<li>Autonomous decisions.</li>
+<li>Village economy and player influence.</li>
+<li>Expanded activity animations.</li>
+<li>Recorded decisions and deterministic replay.</li>
+</ul>
+<h2 id="deferred">Deferred</h2>
+<ul>
+<li>Public playable web prototype.</li>
 </ul>
             </article>
         </main>

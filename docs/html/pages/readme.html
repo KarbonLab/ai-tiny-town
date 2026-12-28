@@ -18,6 +18,8 @@
                     <li><a href="../index.html">Architecture guide</a></li>
                     <li><a href="readme.html" aria-current="page">README</a></li>
                     <li><a href="roadmap.html">Roadmap</a></li>
+                    <li><a href="changelog.html">Changelog</a></li>
+                    <li><a href="contributing.html">Contributing</a></li>
                     <li><a href="assets.html">Assets</a></li>
                     <li><a href="tiled.html">Tiled workflow</a></li>
                 </ul>
@@ -135,6 +137,7 @@
 </ul>
 <p>Rules mode runs without Ollama.</p>
 <p>Windows launch scripts are included. Manual <code>npm</code> commands are documented for Windows, macOS, and Linux. Only the Windows path was exercised for this preparation. macOS and Linux have not been tested here.</p>
+<p>Contributor setup, checks, and pull request notes are in <a href="contributing.html"><code>CONTRIBUTING.md</code></a>. Public changes are summarized in <a href="changelog.html"><code>CHANGELOG.md</code></a>.</p>
 <h2 id="install-from-a-fresh-clone">Install from a fresh clone</h2>
 <pre><code class="language-bash">git clone https://github.com/KarbonLab/ai-tiny-town.git
 cd ai-tiny-town
@@ -347,7 +350,8 @@ To inspect the proposed staged commit instead of the working tree:</p>
 </code></pre>
 <p>The installer does not replace an existing unrelated hook and does not change
 global Git configuration. Pushing remains a separate explicit step.</p>
-<p>Tests run in Node.js and do not need Phaser, a browser, or Ollama.</p>
+<p>Tests run in Node.js and do not need Phaser, a browser, or Ollama. See
+<a href="contributing.html"><code>CONTRIBUTING.md</code></a> for the full contributor check list.</p>
 <h2 id="troubleshooting">Troubleshooting</h2>
 <p><strong>The page opens, but nobody uses a model.</strong>
 Rules mode is the default. Click <strong>Ollama</strong> after the decision server is running.</p>
@@ -375,16 +379,20 @@ Confirm <code>public/assets/maps/village.json</code> exists. If you edited the <
 <li>Persistent memory, relationships, and LLM action planning are unfinished.</li>
 </ul>
 <h2 id="planned-experiments">Planned experiments</h2>
-<p>These are future directions, not current features:</p>
+<p>v0.1.0 already includes a deterministic village simulation, daily schedules
+and encounters, and personalities, emotions, and local LLM conversations.</p>
+<p>These later directions are planned, not current features:</p>
 <ul>
-<li>Persistent memory and relationships</li>
-<li>A saved simulation backend</li>
-<li>Broader LLM decisions beyond conversation text</li>
-<li>Recorded model replies for replay</li>
-<li>More residents and places</li>
-<li>Audio and a later art pass</li>
+<li>Persistent village state</li>
+<li>Individual relationships and compact memories</li>
+<li>Needs, motivations, and autonomous decisions</li>
+<li>Village economy and player influence</li>
+<li>Expanded activity animations</li>
+<li>Recorded decisions and deterministic replay</li>
 </ul>
-<p>See <a href="roadmap.html"><code>docs/ROADMAP.md</code></a> for future experiments.</p>
+<p>A public playable web prototype is deferred.</p>
+<p>See <a href="roadmap.html"><code>docs/ROADMAP.md</code></a> for the public roadmap and
+<a href="changelog.html"><code>CHANGELOG.md</code></a> for published changes.</p>
 <p>Open the <a href="../index.html">architecture guide</a> locally in a browser. After editing the Markdown, run <code>npm run docs:build</code> to refresh the linked HTML pages. The build uses the public document allowlist in <code>scripts/build-docs.mjs</code>.</p>
 <h2 id="project-layout">Project layout</h2>
 <table>
@@ -425,6 +433,14 @@ Confirm <code>public/assets/maps/village.json</code> exists. If you edited the <
 <tr>
 <td><code>docs/html/index.html</code></td>
 <td>Standalone architecture and developer guide</td>
+</tr>
+<tr>
+<td><code>CONTRIBUTING.md</code></td>
+<td>Contributor setup, checks, and pull requests</td>
+</tr>
+<tr>
+<td><code>CHANGELOG.md</code></td>
+<td>Public release notes</td>
 </tr>
 </tbody></table>
 <h2 id="asset-credits">Asset credits</h2>

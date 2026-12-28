@@ -10,6 +10,8 @@ const manifestPath = 'docs/approved-artwork.json';
 const artworkRoot = 'public/assets/village/';
 const allowedMarkdown = new Set([
     'README.md',
+    'CHANGELOG.md',
+    'CONTRIBUTING.md',
     'docs/ASSETS.md',
     'docs/ROADMAP.md',
     'docs/TILED.md',

@@ -11,6 +11,8 @@ const stylesheet = 'docs/html/style.css';
 const documents = [
     { source: 'README.md', page: 'readme', label: 'README' },
     { source: 'docs/ROADMAP.md', page: 'roadmap', label: 'Roadmap' },
+    { source: 'CHANGELOG.md', page: 'changelog', label: 'Changelog' },
+    { source: 'CONTRIBUTING.md', page: 'contributing', label: 'Contributing' },
     { source: 'docs/ASSETS.md', page: 'assets', label: 'Assets' },
     { source: 'docs/TILED.md', page: 'tiled', label: 'Tiled workflow' },
 ].map(document => ({ ...document, output: `docs/html/pages/${document.page}.html` }));

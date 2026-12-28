@@ -77,6 +77,8 @@ Rules mode runs without Ollama.
 
 Windows launch scripts are included. Manual `npm` commands are documented for Windows, macOS, and Linux. Only the Windows path was exercised for this preparation. macOS and Linux have not been tested here.
 
+Contributor setup, checks, and pull request notes are in [`CONTRIBUTING.md`](CONTRIBUTING.md). Public changes are summarized in [`CHANGELOG.md`](CHANGELOG.md).
+
 ## Install from a fresh clone
 
 ```bash
@@ -269,7 +271,8 @@ npm run hooks:install
 The installer does not replace an existing unrelated hook and does not change
 global Git configuration. Pushing remains a separate explicit step.
 
-Tests run in Node.js and do not need Phaser, a browser, or Ollama.
+Tests run in Node.js and do not need Phaser, a browser, or Ollama. See
+[`CONTRIBUTING.md`](CONTRIBUTING.md) for the full contributor check list.
 
 ## Troubleshooting
 
@@ -307,16 +310,22 @@ Confirm `public/assets/maps/village.json` exists. If you edited the `.tmx` file,
 
 ## Planned experiments
 
-These are future directions, not current features:
+v0.1.0 already includes a deterministic village simulation, daily schedules
+and encounters, and personalities, emotions, and local LLM conversations.
 
-- Persistent memory and relationships
-- A saved simulation backend
-- Broader LLM decisions beyond conversation text
-- Recorded model replies for replay
-- More residents and places
-- Audio and a later art pass
+These later directions are planned, not current features:
 
-See [`docs/ROADMAP.md`](docs/ROADMAP.md) for future experiments.
+- Persistent village state
+- Individual relationships and compact memories
+- Needs, motivations, and autonomous decisions
+- Village economy and player influence
+- Expanded activity animations
+- Recorded decisions and deterministic replay
+
+A public playable web prototype is deferred.
+
+See [`docs/ROADMAP.md`](docs/ROADMAP.md) for the public roadmap and
+[`CHANGELOG.md`](CHANGELOG.md) for published changes.
 
 Open the [architecture guide](docs/html/index.html) locally in a browser. After editing the Markdown, run `npm run docs:build` to refresh the linked HTML pages. The build uses the public document allowlist in `scripts/build-docs.mjs`.
 
@@ -332,6 +341,8 @@ Open the [architecture guide](docs/html/index.html) locally in a browser. After 
 | `public/` | Static assets and exported map |
 | `docs/` | Project documentation |
 | `docs/html/index.html` | Standalone architecture and developer guide |
+| `CONTRIBUTING.md` | Contributor setup, checks, and pull requests |
+| `CHANGELOG.md` | Public release notes |
 
 ## Asset credits
 
