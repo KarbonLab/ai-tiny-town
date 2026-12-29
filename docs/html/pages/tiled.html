@@ -30,10 +30,11 @@
 <h1 id="village-map-workflow">Village map workflow</h1>
 <p>The editable village is a Tiled map. Phaser renders the exported JSON: <code>ground</code> and <code>water</code> as tile layers, <code>above_ground</code> and <code>animated_objects</code> as sprites. This document covers the artwork, how to edit the map, and how to preview it.</p>
 <h2 id="artwork">Artwork</h2>
-<p><strong>Art by TheTogi.</strong> The shipped Starter Village 2.0.1 subset lives in
-<code>public/assets/village/</code>. Map images are referenced relative to the tileset
-or exported JSON. Character strips are loaded separately using
-<code>characters/metadata.json</code>. Vite serves <code>public/</code> as the site root and copies
+<p><strong>Art by TheTogi.</strong> The artwork used by the game lives in
+<code>public/assets/village/</code>. Map images and resident idle and walk strips use
+Starter Village 2.0.1. The talk strips use Starter Village 4.1.
+Map images are referenced relative to the tileset or exported JSON.
+Character strips are loaded separately using <code>characters/metadata.json</code>. Vite serves <code>public/</code> as the site root and copies
 it into <code>dist/</code> when building.</p>
 <p>TheTogi&#39;s project-specific permission covers the artwork used by AI Tiny
 Town. See the <a href="assets.html">artwork and third-party notices</a> before changing

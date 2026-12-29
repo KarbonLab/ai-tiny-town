@@ -88,6 +88,7 @@ id_ecdsa
 !/public/assets/village/characters/merchant/
 /public/assets/village/characters/merchant/*
 !/public/assets/village/LICENSE.txt
+!/public/assets/village/LICENSE-v4.1.txt
 !/public/assets/village/animations/chimney_smoke.png
 !/public/assets/village/animations/fireflies.png
 !/public/assets/village/animations/flag_banner.png
@@ -109,6 +110,9 @@ id_ecdsa
 !/public/assets/village/characters/blacksmith/blacksmith_idle_left.png
 !/public/assets/village/characters/blacksmith/blacksmith_idle_right.png
 !/public/assets/village/characters/blacksmith/blacksmith_idle_up.png
+!/public/assets/village/characters/blacksmith/blacksmith_talk_down.png
+!/public/assets/village/characters/blacksmith/blacksmith_talk_left.png
+!/public/assets/village/characters/blacksmith/blacksmith_talk_right.png
 !/public/assets/village/characters/blacksmith/blacksmith_walk_down.png
 !/public/assets/village/characters/blacksmith/blacksmith_walk_left.png
 !/public/assets/village/characters/blacksmith/blacksmith_walk_right.png
@@ -117,6 +121,9 @@ id_ecdsa
 !/public/assets/village/characters/farmer/farmer_idle_left.png
 !/public/assets/village/characters/farmer/farmer_idle_right.png
 !/public/assets/village/characters/farmer/farmer_idle_up.png
+!/public/assets/village/characters/farmer/farmer_talk_down.png
+!/public/assets/village/characters/farmer/farmer_talk_left.png
+!/public/assets/village/characters/farmer/farmer_talk_right.png
 !/public/assets/village/characters/farmer/farmer_walk_down.png
 !/public/assets/village/characters/farmer/farmer_walk_left.png
 !/public/assets/village/characters/farmer/farmer_walk_right.png
@@ -125,6 +132,9 @@ id_ecdsa
 !/public/assets/village/characters/merchant/merchant_idle_left.png
 !/public/assets/village/characters/merchant/merchant_idle_right.png
 !/public/assets/village/characters/merchant/merchant_idle_up.png
+!/public/assets/village/characters/merchant/merchant_talk_down.png
+!/public/assets/village/characters/merchant/merchant_talk_left.png
+!/public/assets/village/characters/merchant/merchant_talk_right.png
 !/public/assets/village/characters/merchant/merchant_walk_down.png
 !/public/assets/village/characters/merchant/merchant_walk_left.png
 !/public/assets/village/characters/merchant/merchant_walk_right.png

@@ -1,16 +1,17 @@
 {
-  "release": "v0.1.0",
+  "baselineRelease": "v0.1.0",
   "algorithm": "sha256",
   "attribution": "Art by TheTogi",
-  "pack": "Starter Village 2.0.1",
+  "pack": "Starter Village 2.0.1 and 4.1 (native 16 px talk strips)",
   "license": "public/assets/village/LICENSE.txt",
+  "talkLicense": "public/assets/village/LICENSE-v4.1.txt",
   "notice": "public/ARTWORK-NOTICE.txt",
   "source": "https://thetogi.itch.io/starter-village-top-down-rpg-pack",
   "permission": "https://thetogi.itch.io/starter-village-top-down-rpg-pack#comments",
   "notes": [
     "The artwork is not covered by the project MIT software license.",
     "Do not redistribute the artwork as a separate asset pack or use it for AI training.",
-    "This inventory is the authorized v0.1.0 public artwork set. Do not expand it without permission and an allowlist update.",
+    "This inventory includes the v0.1.0 artwork set and nine approved v4.1 talk strips. Changes require permission and an allowlist update.",
     "SHA-256 hashes are computed from published file bytes. Text files use LF line endings."
   ],
   "files": [
@@ -99,6 +100,18 @@
       "sha256": "0784ec6b1121e42b7514733ded3a9c72ff3618a638f13b7d9e655930d8a1415e"
     },
     {
+      "path": "public/assets/village/characters/blacksmith/blacksmith_talk_down.png",
+      "sha256": "37f22dce21dcffd2f1c74f6d9c9401fc020bc47bb162090211098c59e94055e9"
+    },
+    {
+      "path": "public/assets/village/characters/blacksmith/blacksmith_talk_left.png",
+      "sha256": "2bf67b45cc45bc8c1902a8b70b2bb0268ee00f0e98617561754684e1354bac57"
+    },
+    {
+      "path": "public/assets/village/characters/blacksmith/blacksmith_talk_right.png",
+      "sha256": "702fa4d43feed57970c0404d191fb2368e7eb4f26a5c10a792c5cafda6f66aab"
+    },
+    {
       "path": "public/assets/village/characters/blacksmith/blacksmith_walk_down.png",
       "sha256": "5f02474c6dfb18edb2170ad7ad15810ea4d7adfd8249910c09a7bd911cdd023e"
     },
@@ -129,6 +142,18 @@
     {
       "path": "public/assets/village/characters/farmer/farmer_idle_up.png",
       "sha256": "cc32d82786d9e8a1cf621a3f426e5f651ac90a80203ac1b4d34ac26daa1b8285"
+    },
+    {
+      "path": "public/assets/village/characters/farmer/farmer_talk_down.png",
+      "sha256": "2d6b8d2dabcf9237f413d00b35a961120f175911191237cd3f1b3703d7dc24f2"
+    },
+    {
+      "path": "public/assets/village/characters/farmer/farmer_talk_left.png",
+      "sha256": "17b74d80148faacd9eff6963251566b03d13be048a9262eea8527fce78c3f63c"
+    },
+    {
+      "path": "public/assets/village/characters/farmer/farmer_talk_right.png",
+      "sha256": "c3412b2862e2c97c007890ac895c1042ea2f609b5c95195734d49399ee6c2f0a"
     },
     {
       "path": "public/assets/village/characters/farmer/farmer_walk_down.png",
@@ -163,6 +188,18 @@
       "sha256": "ac8b302459d869d8ede411d3b9259fd015a69257fe8f2e892a34a8aeb2dfa315"
     },
     {
+      "path": "public/assets/village/characters/merchant/merchant_talk_down.png",
+      "sha256": "b46587d0a9c5cc59be60ff6c45c9a1c1348119f2e2fb2f664b3445ddaae5af6b"
+    },
+    {
+      "path": "public/assets/village/characters/merchant/merchant_talk_left.png",
+      "sha256": "613b404a857836cc87425da62bb987cba0a8b2bc4eebe66923aa8f306b7fac2c"
+    },
+    {
+      "path": "public/assets/village/characters/merchant/merchant_talk_right.png",
+      "sha256": "1cca160d60c35b8b4f832b98f49476a0ef7b74cdd2e97ea4990fa3949551a2b3"
+    },
+    {
       "path": "public/assets/village/characters/merchant/merchant_walk_down.png",
       "sha256": "7ca798575af80fc5142ac1a0e422fed45225264e698eabfefc0b7e2e8c33d1eb"
     },
@@ -180,11 +217,15 @@
     },
     {
       "path": "public/assets/village/characters/metadata.json",
-      "sha256": "80dc68902903845406ef84cbb10d0c26e2fc5f25a2c0f42d6cb5d74db6fcb2bb"
+      "sha256": "3766d9a88210d750564e5647318776f29b248c4d2b12c71141a3b62f972019e5"
     },
     {
       "path": "public/assets/village/LICENSE.txt",
       "sha256": "9ce0d9967a2e5c8843832f3f77b163c508783622febad176d8e4f72222d42ce0"
+    },
+    {
+      "path": "public/assets/village/LICENSE-v4.1.txt",
+      "sha256": "918d21f711beb8374812faca438a667c3173cce0548cb8eb1c03d57887f8660f"
     },
     {
       "path": "public/assets/village/nature/bush_round.png",

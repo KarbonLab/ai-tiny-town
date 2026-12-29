@@ -346,8 +346,10 @@ Open the [architecture guide](docs/html/index.html) locally in a browser. After 
 
 ## Asset credits
 
-**Art by TheTogi.** The village uses Starter Village 2.0.1. TheTogi granted
-AI Tiny Town permission to include the artwork files used by the project.
+**Art by TheTogi.** The village map and resident idle and walk strips use
+Starter Village 2.0.1. The nine resident talk strips use Starter Village 4.1
+at the native 16 px scale. TheTogi granted AI Tiny Town permission to include
+the artwork files used by the project.
 The artwork is not covered by the project's MIT license. Do not redistribute
 it as a separate asset pack or use it for AI training.
 [Original asset page](https://thetogi.itch.io/starter-village-top-down-rpg-pack)

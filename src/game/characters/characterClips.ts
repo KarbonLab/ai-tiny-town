@@ -30,6 +30,19 @@ export interface CharacterClip extends Omit<OptionalCharacterClip, 'role'> {
     readonly loop: boolean;
 }
 
+const TALK_ARTWORK = ['farmer', 'blacksmith', 'merchant'] as const;
+const TALK_FACINGS = ['down', 'left', 'right'] as const;
+
+export const TALK_CHARACTER_CLIPS: readonly OptionalCharacterClip[] = TALK_ARTWORK.flatMap((artwork) =>
+    TALK_FACINGS.map((facing) => ({
+        key: `${artwork}/${artwork}_talk_${facing}`,
+        artwork,
+        role: 'talk' as const,
+        facing,
+        origin: { x: CHARACTER_BODY_WIDTH / 2, y: CHARACTER_BODY_HEIGHT }
+    }))
+);
+
 export function coreCharacterClipKey(artwork: string, motion: BaseMotion, facing: FacingDirection): string {
     return `${artwork}/${artwork}_${motion}_${facing}`;
 }

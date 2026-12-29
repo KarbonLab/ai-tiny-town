@@ -8,7 +8,9 @@ import { formatJournal, type JournalNames } from '../journal/formatJournal';
 import { formatTime } from '../../simulation/SimulationClock';
 import { World } from '../../simulation/World';
 import { CharacterView, createCharacterAnimations, queueCharacterSheets } from '../characters/CharacterView';
-import { CHARACTER_METADATA_KEY, CHARACTER_METADATA_URL, characterClips, type CharacterClip } from '../characters/characterClips';
+import {
+    CHARACTER_METADATA_KEY, CHARACTER_METADATA_URL, TALK_CHARACTER_CLIPS, characterClips, type CharacterClip
+} from '../characters/characterClips';
 import { DomHud, isHudKeyboardTarget } from '../hud/DomHud';
 import { MapCamera } from '../map/MapCamera';
 import { MapDebug } from '../map/MapDebug';
@@ -122,9 +124,9 @@ export class TownScene extends Scene {
             });
             this.decisions = new DecisionOrchestrator(this.world);
             this.pendingWalk = walk;
-            this.characterClips = characterClips(metadata, [
-                ...new Set(this.world.snapshot().characters.map((character) => character.artwork))
-            ]);
+            const artworks = [...new Set(this.world.snapshot().characters.map((character) => character.artwork))];
+            this.characterClips = characterClips(metadata, artworks,
+                TALK_CHARACTER_CLIPS.filter((clip) => artworks.includes(clip.artwork)));
         } catch (error) {
             this.presentMapError(error);
             return;
@@ -513,12 +515,13 @@ export class TownScene extends Scene {
             return;
         }
         const snapshot = this.world.snapshot();
+        const conversations = this.world.conversations();
         this.characters?.setAwareness(
             this.world.encounters(),
             (id) => this.world?.nearbyResidentIds(id) ?? [],
-            this.world.conversations()
+            conversations
         );
-        this.syncSpeech();
+        this.characters?.syncSpeech(conversations);
         this.characters?.sync(snapshot, this.running, resetPresentation);
 
         this.hud.setClock({
@@ -546,14 +549,6 @@ export class TownScene extends Scene {
         });
         this.syncJournal();
         this.paintDecisions();
-    }
-
-    /** Bubbles follow the current conversation speech view, including gaps and reset. */
-    private syncSpeech(): void {
-        if (!this.world || !this.characters) {
-            return;
-        }
-        this.characters.syncSpeech(this.world.conversations());
     }
 
     private paintDecisions(): void {

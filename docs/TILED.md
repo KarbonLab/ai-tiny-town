@@ -4,10 +4,11 @@ The editable village is a Tiled map. Phaser renders the exported JSON: `ground` 
 
 ## Artwork
 
-**Art by TheTogi.** The shipped Starter Village 2.0.1 subset lives in
-`public/assets/village/`. Map images are referenced relative to the tileset
-or exported JSON. Character strips are loaded separately using
-`characters/metadata.json`. Vite serves `public/` as the site root and copies
+**Art by TheTogi.** The artwork used by the game lives in
+`public/assets/village/`. Map images and resident idle and walk strips use
+Starter Village 2.0.1. The talk strips use Starter Village 4.1.
+Map images are referenced relative to the tileset or exported JSON.
+Character strips are loaded separately using `characters/metadata.json`. Vite serves `public/` as the site root and copies
 it into `dist/` when building.
 
 TheTogi's project-specific permission covers the artwork used by AI Tiny
