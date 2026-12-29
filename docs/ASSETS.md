@@ -4,7 +4,9 @@
 
 **Art by TheTogi.** Starter Village 2.0.1 supplies the village map art and the
 three residents’ idle and walk strips. Starter Village 4.1 supplies nine talk, three work and 18 expression
-strips plus the smithy anvil from its native 16 px variant. TheTogi granted AI Tiny Town permission
+strips plus the smithy anvil from TheTogi’s native 16 px update. Talk and
+expression strips cover down, left, and right. Work strips depict sowing,
+hammering, and offering. The anvil is decorative. TheTogi granted AI Tiny Town permission
 to include the artwork it uses in the public project, with attribution and a
 link to the original asset page. The artwork is not covered by the
 project's MIT software license. Do not redistribute it as a separate asset

@@ -2,13 +2,29 @@
 
 All notable public changes to AI Tiny Town are recorded here.
 
-## Unreleased
+## v0.1.1 — Bringing the Village to Life (release candidate)
+
+- The current speaker animates during visible lines in Rules, Simulated, and
+  Ollama conversations, with idle fallback for up-facing speakers.
+- Oliver sows at the farm, Arthur hammers at a decorative anvil at the smithy,
+  and Clara offers goods at the market. These animations illustrate existing
+  scheduled activities.
+- Happy and Angry can each play a brief gesture when the mood is active.
+  Movement, visible speech, and work take priority. Gesture completion leaves the
+  mood intact.
+- Added an animation catalog with per-clip frame sizes, frame rates, origins,
+  and directions. Resident movement, selection footprints, and schedules
+  retain their existing behavior.
+- Added selected native 16 px Starter Village 4.1 artwork by TheTogi. The
+  artwork retains its separate licenses and attribution.
+
 
 - Added repository publication safeguards: ignore rules, an approved artwork
   manifest, repository validation, an optional pre-commit hook, and GitHub CI.
 - Updated the public roadmap and added contribution and changelog documents.
 
-Persistence, relationships, and memories are not implemented.
+Harvesting, solid workstation collision, and economic gameplay remain deferred.
+Persistence, relationships, and individual memories remain planned.
 
 ## v0.1.0 Experimental Preview
 
