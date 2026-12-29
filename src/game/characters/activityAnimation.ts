@@ -1,3 +1,4 @@
+import type { EmotionalState } from '../../shared/emotions';
 import type { CharacterState } from '../../simulation/characters';
 import { logicalLocationId } from '../../simulation/presence';
 import {
@@ -21,6 +22,10 @@ export interface AnimationCues {
     readonly talking?: boolean;
     readonly work?: readonly WorkAnimationBinding[];
     readonly expression?: ExpressionRole;
+}
+
+export function expressionForMood({ mood, intensity }: EmotionalState): ExpressionRole | undefined {
+    return intensity > 0 && (mood === 'happy' || mood === 'angry') ? `expression:${mood}` : undefined;
 }
 
 type AnimationResident = Pick<CharacterState, 'artwork' | 'facing' | 'movement' | 'activity' | 'locationId'>

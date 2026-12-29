@@ -18,9 +18,10 @@ export interface OptionalCharacterClip {
     readonly role: OptionalRole;
     readonly facing: FacingDirection | 'fixed';
     readonly origin: { readonly x: number; readonly y: number };
+    readonly playOnce?: true;
 }
 
-export interface CharacterClip extends Omit<OptionalCharacterClip, 'role'> {
+export interface CharacterClip extends Omit<OptionalCharacterClip, 'role' | 'playOnce'> {
     readonly role: BaseMotion | OptionalRole;
     readonly url: string;
     readonly frameWidth: number;
@@ -30,17 +31,28 @@ export interface CharacterClip extends Omit<OptionalCharacterClip, 'role'> {
     readonly loop: boolean;
 }
 
-const TALK_ARTWORK = ['farmer', 'blacksmith', 'merchant'] as const;
-const TALK_FACINGS = ['down', 'left', 'right'] as const;
+const RESIDENT_ARTWORK = ['farmer', 'blacksmith', 'merchant'] as const;
+const FRONT_AND_SIDE_FACINGS = ['down', 'left', 'right'] as const;
 
-export const TALK_CHARACTER_CLIPS: readonly OptionalCharacterClip[] = TALK_ARTWORK.flatMap((artwork) =>
-    TALK_FACINGS.map((facing) => ({
+export const TALK_CHARACTER_CLIPS: readonly OptionalCharacterClip[] = RESIDENT_ARTWORK.flatMap((artwork) =>
+    FRONT_AND_SIDE_FACINGS.map((facing) => ({
         key: `${artwork}/${artwork}_talk_${facing}`,
         artwork,
         role: 'talk' as const,
         facing,
         origin: { x: CHARACTER_BODY_WIDTH / 2, y: CHARACTER_BODY_HEIGHT }
     }))
+);
+
+export const EXPRESSION_CHARACTER_CLIPS: readonly OptionalCharacterClip[] = RESIDENT_ARTWORK.flatMap((artwork) =>
+    (['happy', 'angry'] as const).flatMap((mood) => FRONT_AND_SIDE_FACINGS.map((facing) => ({
+        key: `${artwork}/${artwork}_${mood}_${facing}`,
+        artwork,
+        role: `expression:${mood}` as const,
+        facing,
+        origin: { x: CHARACTER_BODY_WIDTH / 2, y: 40 },
+        playOnce: true as const
+    })))
 );
 
 export function coreCharacterClipKey(artwork: string, motion: BaseMotion, facing: FacingDirection): string {
@@ -117,10 +129,12 @@ export function characterClips(
     return clips;
 }
 
-type ClipDefinition = Pick<CharacterClip, 'key' | 'artwork' | 'role' | 'facing' | 'origin'>;
+type ClipDefinition = Pick<CharacterClip, 'key' | 'artwork' | 'role' | 'facing' | 'origin'>
+    & Pick<OptionalCharacterClip, 'playOnce'>;
 
 function readClip(definition: ClipDefinition, entry: Record<string, unknown>): CharacterClip {
-    const { key, role, origin } = definition;
+    const { playOnce, ...clip } = definition;
+    const { key, role, origin } = clip;
     const frameWidth = entry.frame_w;
     const frameHeight = entry.frame_h;
     const frames = entry.frames;
@@ -148,14 +162,14 @@ function readClip(definition: ClipDefinition, entry: Record<string, unknown>): C
         throw new Error(`${key} has an invalid origin.`);
     }
     return {
-        ...definition,
+        ...clip,
         origin: { ...origin },
         url: `assets/village/characters/${key}.png`,
         frameWidth,
         frameHeight,
         frames,
         frameRate,
-        loop: entry.loop
+        loop: !playOnce && entry.loop
     };
 }
 

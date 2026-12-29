@@ -2,7 +2,7 @@
   "baselineRelease": "v0.1.0",
   "algorithm": "sha256",
   "attribution": "Art by TheTogi",
-  "pack": "Starter Village 2.0.1 and 4.1 (native 16 px talk and work strips and smithy anvil)",
+  "pack": "Starter Village 2.0.1 and 4.1 (native 16 px talk, work and expression strips and smithy anvil)",
   "license": "public/assets/village/LICENSE.txt",
   "talkLicense": "public/assets/village/LICENSE-v4.1.txt",
   "notice": "public/ARTWORK-NOTICE.txt",
@@ -11,7 +11,7 @@
   "notes": [
     "The artwork is not covered by the project MIT software license.",
     "Do not redistribute the artwork as a separate asset pack or use it for AI training.",
-    "This inventory includes the v0.1.0 artwork set and the approved v4.1 talk and work strips and smithy anvil. Changes require permission and an allowlist update.",
+    "This inventory includes the v0.1.0 artwork set and the approved v4.1 talk, work, expression and smithy assets. Changes require permission and an allowlist update.",
     "SHA-256 hashes are computed from published file bytes. Text files use LF line endings."
   ],
   "files": [
@@ -88,6 +88,30 @@
       "sha256": "ee21bf2390e4c321921fd8e0f5bb3eb6d91a536c7188e169c4c59cad19214050"
     },
     {
+      "path": "public/assets/village/characters/blacksmith/blacksmith_angry_down.png",
+      "sha256": "39afb8a2f218681d2badbca39b9085e88d486e9cf8c1f0a828d0eb5292e77483"
+    },
+    {
+      "path": "public/assets/village/characters/blacksmith/blacksmith_angry_left.png",
+      "sha256": "6981dbf0c2ece93977fe2575a3f804837b08331305ae8cefb457b9e24bd9d5bf"
+    },
+    {
+      "path": "public/assets/village/characters/blacksmith/blacksmith_angry_right.png",
+      "sha256": "b9a049c7cbf09d307f6b4b865fce8ae039de3a48dfcffb1521cf2903804d39ce"
+    },
+    {
+      "path": "public/assets/village/characters/blacksmith/blacksmith_happy_down.png",
+      "sha256": "b15a1a1bc9a0f0da6592a3ad142439675bb2e4042414859b91199a9bf45bb1f6"
+    },
+    {
+      "path": "public/assets/village/characters/blacksmith/blacksmith_happy_left.png",
+      "sha256": "fd14e3ca58ca7a0bafcf04e6a796b18b9d538cc40c05d37446ac40b4558214d8"
+    },
+    {
+      "path": "public/assets/village/characters/blacksmith/blacksmith_happy_right.png",
+      "sha256": "ecf2d435f1c25d6ed46af4f2d68a5696de9d574f469dcdb8887f6225fe8310eb"
+    },
+    {
       "path": "public/assets/village/characters/blacksmith/blacksmith_idle_down.png",
       "sha256": "64f75f5d4430bac809cfb90834e5fa4542fe8e79e853171041543974673b84b6"
     },
@@ -130,6 +154,30 @@
     {
       "path": "public/assets/village/characters/blacksmith/blacksmith_walk_up.png",
       "sha256": "cd7b50d92b6f57b88f43e24f441b37ab905f538c1a5924da354258ea0a9b177e"
+    },
+    {
+      "path": "public/assets/village/characters/farmer/farmer_angry_down.png",
+      "sha256": "adfa29077ea706b434e60dcd51670ae389fe208c1fd34b0c1cc6ce43e8d06eaf"
+    },
+    {
+      "path": "public/assets/village/characters/farmer/farmer_angry_left.png",
+      "sha256": "e1b531dd17970b3deb924cadf8465f1824544712033415b2bd3a60ab05510f36"
+    },
+    {
+      "path": "public/assets/village/characters/farmer/farmer_angry_right.png",
+      "sha256": "4a07c9115730861a243d14c26fe9f3f164e788db5f2fd42ff7d351347e39747f"
+    },
+    {
+      "path": "public/assets/village/characters/farmer/farmer_happy_down.png",
+      "sha256": "6254910c60c50dba9eaf8de3ed5a499ec9f91c58648120df438d415cf197c6b2"
+    },
+    {
+      "path": "public/assets/village/characters/farmer/farmer_happy_left.png",
+      "sha256": "5249593a97ff76bf637ba68f97968ee4eeaa204d7194059b9ae3a6f02fd799a6"
+    },
+    {
+      "path": "public/assets/village/characters/farmer/farmer_happy_right.png",
+      "sha256": "4b230b1ed07dfc7b850b260c05f8027d13069cd53c55c6166f2f49390c44c7a8"
     },
     {
       "path": "public/assets/village/characters/farmer/farmer_idle_down.png",
@@ -178,6 +226,30 @@
     {
       "path": "public/assets/village/characters/farmer/farmer_walk_up.png",
       "sha256": "62d7ade1cd863b69a8b1dac21d4ece3c2b16026d4861fe7a2976de2339e7202e"
+    },
+    {
+      "path": "public/assets/village/characters/merchant/merchant_angry_down.png",
+      "sha256": "affc11cb7732c520554ff36e7e501b8d8b77fdf3a938298b117d5fa35194b03e"
+    },
+    {
+      "path": "public/assets/village/characters/merchant/merchant_angry_left.png",
+      "sha256": "1894264f31bf42f34b7cbf65a37424e1c1ca253bbe464eebc7583cea127b4411"
+    },
+    {
+      "path": "public/assets/village/characters/merchant/merchant_angry_right.png",
+      "sha256": "c7095969214e9867d80eefee58bd648f33835ab75347abc26a1f854e13f81afa"
+    },
+    {
+      "path": "public/assets/village/characters/merchant/merchant_happy_down.png",
+      "sha256": "60dbd59971a4d56ed97e8af3e2771bb62a19b57650ff7e7cb859c2af129ddb5b"
+    },
+    {
+      "path": "public/assets/village/characters/merchant/merchant_happy_left.png",
+      "sha256": "48dbb65fb81f89049aae9ff322a3ea3644440a17c17113802d64220c33998498"
+    },
+    {
+      "path": "public/assets/village/characters/merchant/merchant_happy_right.png",
+      "sha256": "103bc86442199a532905d34cbcaa1a7349d696414c3a888a6bf4c7f3413e1315"
     },
     {
       "path": "public/assets/village/characters/merchant/merchant_idle_down.png",
@@ -229,7 +301,7 @@
     },
     {
       "path": "public/assets/village/characters/metadata.json",
-      "sha256": "71b7b4ff4dd24230154074cf43e921ca18fa3f10cc000cd938afbf86d8d19c2a"
+      "sha256": "0610b2c69fa5050479e2f4f59f99a4f6e60d0e9f4cfe87cc6c3f0f40c39b7ca3"
     },
     {
       "path": "public/assets/village/LICENSE.txt",

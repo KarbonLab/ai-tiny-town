@@ -2,11 +2,12 @@ import type { Scene } from 'phaser';
 import { describe, expect, it, vi } from 'vitest';
 import { resolveCharacterClip } from '../../src/game/characters/activityAnimation';
 import { CharacterView } from '../../src/game/characters/CharacterView';
-import { characterClips, TALK_CHARACTER_CLIPS } from '../../src/game/characters/characterClips';
+import { characterClips, EXPRESSION_CHARACTER_CLIPS, TALK_CHARACTER_CLIPS } from '../../src/game/characters/characterClips';
 import { WORK_ANIMATIONS } from '../../src/game/characters/workAnimations';
 import { feetDepth } from '../../src/game/map/depth';
 import { parseVillageMap } from '../../src/game/map/parseTiledMap';
 import { walkMapFromVillage } from '../../src/game/map/villageWalk';
+import { DEFAULT_EMOTIONAL_STATE } from '../../src/shared/emotions';
 import { currentVisibleLine, type ConversationLine, type ConversationView } from '../../src/simulation/conversations';
 import { World, type WorldSnapshot } from '../../src/simulation/World';
 
@@ -17,7 +18,7 @@ const metadataSources = import.meta.glob<string>('../../public/assets/village/ch
 const mapSources = import.meta.glob<string>('../../public/assets/maps/village.json', {
     query: '?raw', import: 'default', eager: true
 });
-const clips = characterClips(JSON.parse(Object.values(metadataSources)[0]), artworks, [...TALK_CHARACTER_CLIPS, ...WORK_ANIMATIONS]);
+const clips = characterClips(JSON.parse(Object.values(metadataSources)[0]), artworks, [...TALK_CHARACTER_CLIPS, ...WORK_ANIMATIONS, ...EXPRESSION_CHARACTER_CLIPS]);
 const map = JSON.parse(Object.values(mapSources)[0]);
 const parsed = parseVillageMap(map);
 
@@ -37,8 +38,13 @@ function makeSprite() {
         pause: vi.fn(() => { anims.isPaused = true; }),
         resume: vi.fn(() => { anims.isPaused = false; })
     };
+    let onComplete: ((animation: { key: string }) => void) | undefined;
     const sprite = {
         anims,
+        on: vi.fn((event: string, callback: (animation: { key: string }) => void) => {
+            if (event === 'animationcomplete') onComplete = callback;
+        }),
+        complete: (key = anims.currentAnim.key) => onComplete?.({ key }),
         input: { hitArea: {} },
         play: vi.fn((key: string) => {
             anims.currentAnim.key = key;
@@ -373,6 +379,158 @@ describe('scheduled work through CharacterView', () => {
             if (render) expect(render.key('farmer')).toBe('farmer/farmer_sow');
             return { snapshots, events: world.events() };
         }
+        expect(run(true)).toEqual(run(false));
+    });
+});
+
+
+describe('emotional expressions through CharacterView', () => {
+    function setup(world = makeWorld(), snapshot: WorldSnapshot = speakingSnapshot(10)) {
+        const render = makeView(snapshot);
+        render.view.setEmotionalLookup((id) => world.emotionalState(id) ?? DEFAULT_EMOTIONAL_STATE);
+        return { world, snapshot, render, sprite: render.sprites.get('farmer')! };
+    }
+
+    it.each(artworks)('uses a six-frame bounded clip on every supported facing for %s', (id) => {
+        for (const mood of ['happy', 'angry'] as const) {
+            for (const facing of ['down', 'left', 'right'] as const) {
+                const snapshot = { ...initial, characters: initial.characters.map((actor) =>
+                    actor.id === id ? { ...actor, facing } : actor) };
+                const { world, render } = setup(makeWorld(), snapshot);
+                expect(world.setEmotionalState(id, { mood, intensity: 1, opinion: '' }).ok).toBe(true);
+                render.refresh(snapshot, []);
+                const key = `${id}/${id}_${mood}_${facing}`;
+                expect(render.key(id)).toBe(key);
+                expect(clips.find((clip) => clip.key === key)).toMatchObject({
+                    frameWidth: 24, frameHeight: 40, frames: 6, frameRate: 8, loop: false,
+                    origin: { x: 12, y: 40 }
+                });
+            }
+        }
+    });
+
+    it('uses same-facing idle when up, defers unplayed moods and ignores zero intensity and other moods', () => {
+        const up = speakingSnapshot(10, { facing: 'up' });
+        const { world, render } = setup(makeWorld(), up);
+        world.setEmotionalState('farmer', { mood: 'happy', intensity: 90, opinion: '' });
+        render.refresh(up, []);
+        expect(render.key('farmer')).toBe('farmer/farmer_idle_up');
+        render.refresh(speakingSnapshot(11), []);
+        expect(render.key('farmer')).toBe('farmer/farmer_happy_right');
+        for (const mood of ['neutral', 'sad', 'irritated', 'excited', 'anxious', 'tired', 'gloomy']) {
+            world.setEmotionalState('farmer', { mood, intensity: 90, opinion: '' });
+            render.refresh(speakingSnapshot(12), []);
+            expect(render.key('farmer')).toBe('farmer/farmer_idle_right');
+        }
+        world.setEmotionalState('farmer', { mood: 'angry', intensity: 0, opinion: '' });
+        render.refresh(speakingSnapshot(13), []);
+        expect(render.key('farmer')).toBe('farmer/farmer_idle_right');
+    });
+
+    it('keeps the inspector mood and foot geometry on completion and plays once per activation', () => {
+        const { world, snapshot, render, sprite } = setup();
+        const mood = { mood: 'happy', intensity: 60, opinion: '' };
+        world.setEmotionalState('farmer', mood);
+        render.refresh(snapshot, []);
+        render.refresh(snapshot, []);
+        expect(sprite.play).toHaveBeenCalledTimes(2);
+        expect(sprite.input.hitArea).toEqual({ x: 0, y: 8, width: 24, height: 32 });
+        expect(sprite.setOrigin).toHaveBeenLastCalledWith(0.5, 1);
+        const oliver = snapshot.characters[0];
+        render.view.present(1);
+        expect(sprite.setPosition).toHaveBeenLastCalledWith(oliver.x, oliver.y);
+        expect(sprite.setDepth).toHaveBeenLastCalledWith(feetDepth(oliver.y, 0));
+        const beforeCompletion = world.snapshot();
+        const events = [...world.events()];
+        sprite.complete();
+        expect(render.key('farmer')).toBe('farmer/farmer_idle_right');
+        expect(world.emotionalState('farmer')).toEqual(mood);
+        expect(world.snapshot()).toEqual(beforeCompletion);
+        expect(world.events()).toEqual(events);
+        world.setEmotionalState('farmer', { ...mood, intensity: 70, opinion: 'A different opinion' });
+        render.refresh(snapshot, []);
+        expect(sprite.play).toHaveBeenCalledTimes(3);
+        world.setEmotionalState('farmer', { ...mood, intensity: 0 });
+        render.refresh(snapshot, []);
+        world.setEmotionalState('farmer', mood);
+        render.refresh(snapshot, []);
+        expect(render.key('farmer')).toBe('farmer/farmer_happy_right');
+        world.setEmotionalState('farmer', { ...mood, mood: 'angry' });
+        render.refresh(snapshot, []);
+        expect(render.key('farmer')).toBe('farmer/farmer_angry_right');
+    });
+
+    it.each(['walking', 'speaking', 'working', 'changed facing'] as const)(
+        'gives priority to %s and never replays an interrupted gesture', (blocker) => {
+            const { world, snapshot, render, sprite } = setup();
+            const workWorld = makeWorld();
+            workWorld.setSchedule(true);
+            workWorld.advance(450);
+            const blocked = {
+                walking: speakingSnapshot(11, { walking: true }),
+                speaking: snapshot,
+                working: workWorld.snapshot(),
+                'changed facing': speakingSnapshot(11, { facing: 'down' })
+            }[blocker];
+            const speech = blocker === 'speaking' ? [conversation([line(1, 'farmer', 10)], 10)] : [];
+            const expected = {
+                walking: 'walk_right', speaking: 'talk_right', working: 'sow', 'changed facing': 'idle_down'
+            }[blocker];
+            world.setEmotionalState('farmer', { mood: 'angry', intensity: 90, opinion: '' });
+            render.refresh(snapshot, []);
+            render.refresh(blocked, speech);
+            expect(render.key('farmer')).toBe(`farmer/farmer_${expected}`);
+            sprite.complete('farmer/farmer_angry_right');
+            expect(render.key('farmer')).toBe(`farmer/farmer_${expected}`);
+            render.refresh(snapshot, []);
+            expect(render.key('farmer')).toBe('farmer/farmer_idle_right');
+            if (blocker !== 'changed facing') {
+                world.setEmotionalState('farmer', { mood: 'happy', intensity: 90, opinion: '' });
+                render.refresh(blocked, speech);
+                expect(render.key('farmer')).toBe(`farmer/farmer_${expected}`);
+                render.refresh(snapshot, []);
+                expect(render.key('farmer')).toBe('farmer/farmer_happy_right');
+            }
+        }
+    );
+
+    it('holds a one-shot through pause and step and clears tracking on reset', () => {
+        const { world, snapshot, render, sprite } = setup();
+        const mood = { mood: 'happy', intensity: 90, opinion: '' };
+        world.setEmotionalState('farmer', mood);
+        render.refresh(snapshot, [], false);
+        render.refresh({ ...snapshot, tick: 11 }, [], false);
+        expect(sprite.anims.isPaused).toBe(true);
+        expect(sprite.play).toHaveBeenCalledTimes(2);
+        render.refresh(snapshot, []);
+        expect(sprite.anims.resume).toHaveBeenCalledOnce();
+        sprite.complete();
+        world.resetEmotionalState('farmer');
+        render.refresh(initial, [], false, true);
+        expect(render.key('farmer')).toBe('farmer/farmer_idle_down');
+        world.setEmotionalState('farmer', mood);
+        render.refresh(initial, [], false);
+        expect(render.key('farmer')).toBe('farmer/farmer_happy_down');
+    });
+
+    it('preserves World snapshots, moods and ordered events with equivalent mood edits', () => {
+        const run = (withView: boolean) => {
+            const world = makeWorld();
+            world.setSchedule(true);
+            world.advance(1130);
+            const render = withView ? setup(world, world.snapshot()).render : undefined;
+            const observations = [];
+            for (let i = 0; i < 75; i++) {
+                if (i === 0 || i === 18 || i === 41) {
+                    world.setEmotionalState('farmer', { mood: i === 18 ? 'angry' : 'happy', intensity: 80, opinion: '' });
+                }
+                world.step();
+                render?.refresh(world.snapshot(), world.conversations());
+                if (render?.key('farmer')?.match(/_(happy|angry)_/)) render.sprites.get('farmer')?.complete();
+                observations.push([world.snapshot(), world.conversations(), world.emotionalState('farmer')]);
+            }
+            return { observations, events: world.events() };
+        };
         expect(run(true)).toEqual(run(false));
     });
 });

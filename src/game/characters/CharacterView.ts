@@ -10,8 +10,8 @@ import type { EncounterNotice } from '../../simulation/encounters';
 import type { CommandResult, WorldSnapshot } from '../../simulation/World';
 import { feetDepth } from '../map/depth';
 import { keepInWorld, keepOnUi } from '../map/uiCamera';
-import { characterHitArea, resolveCharacterClip } from './activityAnimation';
-import { isRequiredCharacterClip, validateCharacterStrip, type CharacterClip } from './characterClips';
+import { characterHitArea, expressionForMood, resolveCharacterClip } from './activityAnimation';
+import { isRequiredCharacterClip, validateCharacterStrip, type CharacterClip, type ExpressionRole } from './characterClips';
 import {
     executedActivityLabel,
     inspectResident,
@@ -36,6 +36,12 @@ export interface CharacterCommands {
     stop(characterId: string): CommandResult;
 }
 
+interface ExpressionActivation {
+    readonly role: ExpressionRole;
+    played: boolean;
+    playingKey?: string;
+}
+
 interface SpeechBubble {
     readonly actorId: string;
     readonly text: GameObjects.Text;
@@ -49,6 +55,7 @@ interface SpeechBubble {
 export class CharacterView {
     private readonly scene: Scene;
     private readonly sprites = new Map<string, GameObjects.Sprite>();
+    private readonly expressions = new Map<string, ExpressionActivation>();
     private readonly activityLabels = new Map<string, GameObjects.Text>();
     private activitiesVisible = false;
     /** Authoritative position before the latest simulation step. */
@@ -187,6 +194,9 @@ export class CharacterView {
             const sprite = keepInWorld(scene, scene.add.sprite(character.x, character.y, clip.key, 0));
             sprite.setName(character.id);
             sprite.setData('characterId', character.id);
+            sprite.on('animationcomplete', (animation: { key: string }) => {
+                this.finishExpression(character.id, sprite, animation.key);
+            });
             sprite.setInteractive({
                 useHandCursor: true,
                 hitArea: characterHitArea(clip.origin),
@@ -284,6 +294,9 @@ export class CharacterView {
     }
 
     sync(snapshot: WorldSnapshot, running: boolean, reset = false): void {
+        if (reset) {
+            this.expressions.clear();
+        }
         this.latest = snapshot;
         snapshot.characters.forEach((character) => {
             const sprite = this.sprites.get(character.id);
@@ -468,14 +481,48 @@ export class CharacterView {
 
     private clipFor(character: CharacterState): CharacterClip {
         // The same current-line entries drive bubbles and talk poses, regardless of provider.
-        const clip = resolveCharacterClip(character, this.clips, {
-            talking: this.speeches.has(character.id),
-            work: WORK_ANIMATIONS
-        });
+        const mood = expressionForMood(this.emotionalLookup(character.id));
+        let activation = this.expressions.get(character.id);
+        if (!mood) {
+            if (activation) this.expressions.delete(character.id);
+            activation = undefined;
+        } else if (activation?.role !== mood) {
+            activation = { role: mood, played: false };
+            this.expressions.set(character.id, activation);
+        }
+
+        const cues = { talking: this.speeches.has(character.id), work: WORK_ANIMATIONS };
+        const expression = activation && (!activation.played || activation.playingKey !== undefined)
+            ? activation.role : undefined;
+        let clip = resolveCharacterClip(character, this.clips, { ...cues, expression });
+        if (activation) {
+            if (clip?.role !== activation.role) {
+                // Movement, speech, work or an unsupported direction can interrupt the one-shot.
+                activation.playingKey = undefined;
+            } else if (activation.playingKey && activation.playingKey !== clip.key) {
+                activation.playingKey = undefined;
+                clip = resolveCharacterClip(character, this.clips, cues);
+            } else {
+                activation.played = true;
+                activation.playingKey = clip.key;
+            }
+        }
         if (!clip) {
             throw new Error(`Missing idle clip for ${character.artwork} facing ${character.facing}.`);
         }
         return clip;
+    }
+
+    private finishExpression(id: string, sprite: GameObjects.Sprite, key: string): void {
+        const activation = this.expressions.get(id);
+        if (!activation || activation.playingKey !== key || sprite.anims.currentAnim?.key !== key) {
+            return;
+        }
+        activation.playingKey = undefined;
+        const character = this.latest?.characters.find((resident) => resident.id === id);
+        if (character) {
+            applyCharacterClip(sprite, this.clipFor(character), true);
+        }
     }
 }
 

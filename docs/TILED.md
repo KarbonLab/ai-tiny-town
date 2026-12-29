@@ -6,7 +6,7 @@ The editable village is a Tiled map. Phaser renders the exported JSON: `ground` 
 
 **Art by TheTogi.** The artwork used by the game lives in
 `public/assets/village/`. Most map images and the resident idle and walk strips use Starter Village
-2.0.1. The talk and work strips and the smithy anvil use Starter Village 4.1.
+2.0.1. The talk, work and expression strips and the smithy anvil use Starter Village 4.1.
 Map images are referenced relative to the tileset or exported JSON.
 Character strips are loaded separately using `characters/metadata.json`. Vite serves `public/` as the site root and copies
 it into `dist/` when building.

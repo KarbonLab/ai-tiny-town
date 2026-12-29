@@ -2,7 +2,7 @@ AI Tiny Town — Starter Village artwork
 
 Art by TheTogi
 Starter Village 2.0.1 (map, idle and walk artwork)
-Starter Village 4.1 (nine talk strips, three work strips and the smithy anvil from the native 16 px variant)
+Starter Village 4.1 (nine talk strips, three work strips, 18 expression strips and the smithy anvil from the native 16 px variant)
 Original asset page: https://thetogi.itch.io/starter-village-top-down-rpg-pack
 Project-specific permission: https://thetogi.itch.io/starter-village-top-down-rpg-pack#comments
 

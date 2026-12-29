@@ -9,7 +9,8 @@ import { formatTime } from '../../simulation/SimulationClock';
 import { World } from '../../simulation/World';
 import { CharacterView, createCharacterAnimations, queueCharacterSheets } from '../characters/CharacterView';
 import {
-    CHARACTER_METADATA_KEY, CHARACTER_METADATA_URL, TALK_CHARACTER_CLIPS, characterClips, type CharacterClip
+    CHARACTER_METADATA_KEY, CHARACTER_METADATA_URL, EXPRESSION_CHARACTER_CLIPS, TALK_CHARACTER_CLIPS,
+    characterClips, type CharacterClip
 } from '../characters/characterClips';
 import { WORK_ANIMATIONS } from '../characters/workAnimations';
 import { DomHud, isHudKeyboardTarget } from '../hud/DomHud';
@@ -126,7 +127,7 @@ export class TownScene extends Scene {
             this.decisions = new DecisionOrchestrator(this.world);
             this.pendingWalk = walk;
             const artworks = [...new Set(this.world.snapshot().characters.map((character) => character.artwork))];
-            const optionalClips = [...TALK_CHARACTER_CLIPS, ...WORK_ANIMATIONS];
+            const optionalClips = [...TALK_CHARACTER_CLIPS, ...WORK_ANIMATIONS, ...EXPRESSION_CHARACTER_CLIPS];
             this.characterClips = characterClips(metadata, artworks,
                 optionalClips.filter((clip) => artworks.includes(clip.artwork)));
         } catch (error) {
