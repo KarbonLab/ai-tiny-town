@@ -106,6 +106,7 @@ id_ecdsa
 !/public/assets/village/buildings/market_stall_bread.png
 !/public/assets/village/buildings/market_stall_green.png
 !/public/assets/village/buildings/windmill_anim.png
+!/public/assets/village/characters/blacksmith/blacksmith_hammer.png
 !/public/assets/village/characters/blacksmith/blacksmith_idle_down.png
 !/public/assets/village/characters/blacksmith/blacksmith_idle_left.png
 !/public/assets/village/characters/blacksmith/blacksmith_idle_right.png
@@ -121,6 +122,7 @@ id_ecdsa
 !/public/assets/village/characters/farmer/farmer_idle_left.png
 !/public/assets/village/characters/farmer/farmer_idle_right.png
 !/public/assets/village/characters/farmer/farmer_idle_up.png
+!/public/assets/village/characters/farmer/farmer_sow.png
 !/public/assets/village/characters/farmer/farmer_talk_down.png
 !/public/assets/village/characters/farmer/farmer_talk_left.png
 !/public/assets/village/characters/farmer/farmer_talk_right.png
@@ -132,6 +134,7 @@ id_ecdsa
 !/public/assets/village/characters/merchant/merchant_idle_left.png
 !/public/assets/village/characters/merchant/merchant_idle_right.png
 !/public/assets/village/characters/merchant/merchant_idle_up.png
+!/public/assets/village/characters/merchant/merchant_offer.png
 !/public/assets/village/characters/merchant/merchant_talk_down.png
 !/public/assets/village/characters/merchant/merchant_talk_left.png
 !/public/assets/village/characters/merchant/merchant_talk_right.png
@@ -146,6 +149,7 @@ id_ecdsa
 !/public/assets/village/nature/tree_apple.png
 !/public/assets/village/nature/tree_oak.png
 !/public/assets/village/nature/tree_oak_small.png
+!/public/assets/village/props/dwarf_anvil.png
 !/public/assets/village/props/fence_h.png
 !/public/assets/village/props/pot_blue.png
 !/public/assets/village/props/pot_clay.png

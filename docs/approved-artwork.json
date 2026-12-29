@@ -2,7 +2,7 @@
   "baselineRelease": "v0.1.0",
   "algorithm": "sha256",
   "attribution": "Art by TheTogi",
-  "pack": "Starter Village 2.0.1 and 4.1 (native 16 px talk strips)",
+  "pack": "Starter Village 2.0.1 and 4.1 (native 16 px talk and work strips and smithy anvil)",
   "license": "public/assets/village/LICENSE.txt",
   "talkLicense": "public/assets/village/LICENSE-v4.1.txt",
   "notice": "public/ARTWORK-NOTICE.txt",
@@ -11,7 +11,7 @@
   "notes": [
     "The artwork is not covered by the project MIT software license.",
     "Do not redistribute the artwork as a separate asset pack or use it for AI training.",
-    "This inventory includes the v0.1.0 artwork set and nine approved v4.1 talk strips. Changes require permission and an allowlist update.",
+    "This inventory includes the v0.1.0 artwork set and the approved v4.1 talk and work strips and smithy anvil. Changes require permission and an allowlist update.",
     "SHA-256 hashes are computed from published file bytes. Text files use LF line endings."
   ],
   "files": [
@@ -84,6 +84,10 @@
       "sha256": "b3c00ad54786bfd9d519a0149175dfa530c37258a99c2325da5f7e36667e6d81"
     },
     {
+      "path": "public/assets/village/characters/blacksmith/blacksmith_hammer.png",
+      "sha256": "ee21bf2390e4c321921fd8e0f5bb3eb6d91a536c7188e169c4c59cad19214050"
+    },
+    {
       "path": "public/assets/village/characters/blacksmith/blacksmith_idle_down.png",
       "sha256": "64f75f5d4430bac809cfb90834e5fa4542fe8e79e853171041543974673b84b6"
     },
@@ -144,6 +148,10 @@
       "sha256": "cc32d82786d9e8a1cf621a3f426e5f651ac90a80203ac1b4d34ac26daa1b8285"
     },
     {
+      "path": "public/assets/village/characters/farmer/farmer_sow.png",
+      "sha256": "1915f4b3a2c5b4da052987c0d6a663fb8e59ca51ce5b2fc2e25e2bb793ca8292"
+    },
+    {
       "path": "public/assets/village/characters/farmer/farmer_talk_down.png",
       "sha256": "2d6b8d2dabcf9237f413d00b35a961120f175911191237cd3f1b3703d7dc24f2"
     },
@@ -188,6 +196,10 @@
       "sha256": "ac8b302459d869d8ede411d3b9259fd015a69257fe8f2e892a34a8aeb2dfa315"
     },
     {
+      "path": "public/assets/village/characters/merchant/merchant_offer.png",
+      "sha256": "a10990afcf0fc3233dd206eede2e9e89c1229656985ac0f57af7aefc7cfe3b37"
+    },
+    {
       "path": "public/assets/village/characters/merchant/merchant_talk_down.png",
       "sha256": "b46587d0a9c5cc59be60ff6c45c9a1c1348119f2e2fb2f664b3445ddaae5af6b"
     },
@@ -217,7 +229,7 @@
     },
     {
       "path": "public/assets/village/characters/metadata.json",
-      "sha256": "3766d9a88210d750564e5647318776f29b248c4d2b12c71141a3b62f972019e5"
+      "sha256": "71b7b4ff4dd24230154074cf43e921ca18fa3f10cc000cd938afbf86d8d19c2a"
     },
     {
       "path": "public/assets/village/LICENSE.txt",
@@ -250,6 +262,10 @@
     {
       "path": "public/assets/village/nature/tree_oak.png",
       "sha256": "933e2f08c29115d2b302a131d11290d89912704c764d367b9a8efb7a05924c2c"
+    },
+    {
+      "path": "public/assets/village/props/dwarf_anvil.png",
+      "sha256": "468ed6bf31cc6df8cb708729db2a88ed909436e7c43575ebca84347754633e57"
     },
     {
       "path": "public/assets/village/props/fence_h.png",

@@ -1,7 +1,10 @@
 import type { Scene } from 'phaser';
 import { describe, expect, it, vi } from 'vitest';
+import { resolveCharacterClip } from '../../src/game/characters/activityAnimation';
 import { CharacterView } from '../../src/game/characters/CharacterView';
 import { characterClips, TALK_CHARACTER_CLIPS } from '../../src/game/characters/characterClips';
+import { WORK_ANIMATIONS } from '../../src/game/characters/workAnimations';
+import { feetDepth } from '../../src/game/map/depth';
 import { parseVillageMap } from '../../src/game/map/parseTiledMap';
 import { walkMapFromVillage } from '../../src/game/map/villageWalk';
 import { currentVisibleLine, type ConversationLine, type ConversationView } from '../../src/simulation/conversations';
@@ -14,7 +17,7 @@ const metadataSources = import.meta.glob<string>('../../public/assets/village/ch
 const mapSources = import.meta.glob<string>('../../public/assets/maps/village.json', {
     query: '?raw', import: 'default', eager: true
 });
-const clips = characterClips(JSON.parse(Object.values(metadataSources)[0]), artworks, TALK_CHARACTER_CLIPS);
+const clips = characterClips(JSON.parse(Object.values(metadataSources)[0]), artworks, [...TALK_CHARACTER_CLIPS, ...WORK_ANIMATIONS]);
 const map = JSON.parse(Object.values(mapSources)[0]);
 const parsed = parseVillageMap(map);
 
@@ -232,5 +235,144 @@ describe('conversation animation through CharacterView', () => {
         const shown = run(true);
         expect(shown.speakers).toHaveLength(3);
         expect(shown).toEqual(run(false));
+    });
+});
+
+describe('scheduled work through CharacterView', () => {
+    function scheduledWork() {
+        const world = makeWorld();
+        expect(world.setSchedule(true).ok).toBe(true);
+        world.advance(450);
+        return world;
+    }
+
+    it('uses the actual qualified work sites and native frame data', () => {
+        const snapshot = scheduledWork().snapshot();
+        const render = makeView(snapshot);
+        expect(render.key('farmer')).toBe('farmer/farmer_sow');
+        expect(render.key('merchant')).toBe('merchant/merchant_offer');
+        const arthur = snapshot.characters.find((actor) => actor.id === 'blacksmith')!;
+        expect(arthur).toMatchObject({
+            activity: 'working', locationId: 'smithy', movement: 'idle', slotIndex: 0, x: 896, y: 416, facing: 'left'
+        });
+        expect(render.key('blacksmith')).toBe('blacksmith/blacksmith_hammer');
+        expect(clips.filter((clip) => clip.role.startsWith('work:'))).toEqual([
+            expect.objectContaining({ key: 'farmer/farmer_sow', frameWidth: 64, frameHeight: 64, frames: 6, frameRate: 9, loop: true }),
+            expect.objectContaining({ key: 'blacksmith/blacksmith_hammer', frameWidth: 64, frameHeight: 64, frames: 6, frameRate: 10, loop: true }),
+            expect.objectContaining({ key: 'merchant/merchant_offer', frameWidth: 64, frameHeight: 64, frames: 6, frameRate: 7, loop: true })
+        ]);
+    });
+
+    it('requires performed work, actual presence and qualified slot, with exact directional or fixed clips', () => {
+        const oliver = scheduledWork().snapshot().characters[0];
+        const resolve = (actor: typeof oliver, catalog = clips) => resolveCharacterClip(actor, catalog, { work: WORK_ANIMATIONS });
+        const ineligible = [
+            { ...oliver, activity: 'idle', intendedActivity: 'working' as const },
+            { ...oliver, locationId: null, destinationId: 'farm' },
+            { ...oliver, locationId: 'market' },
+            { ...oliver, slotIndex: 1 },
+            { ...oliver, movement: 'waiting' as const }
+        ];
+        for (const actor of ineligible) expect(resolve(actor)?.key).toBe(`farmer/farmer_idle_${actor.facing}`);
+        expect(resolve({ ...oliver, facing: 'up' })?.key).toBe('farmer/farmer_sow');
+        const directionalOnly = clips.map((clip) => clip.role === 'work:sow' ? { ...clip, facing: 'right' as const } : clip);
+        expect(resolve({ ...oliver, facing: 'right' }, directionalOnly)?.key).toBe('farmer/farmer_sow');
+        expect(resolve({ ...oliver, facing: 'up' }, directionalOnly)?.key).toBe('farmer/farmer_idle_up');
+    });
+
+    it('interrupts and resumes Arthur’s hammer pose without moving his feet or expanding his hit area', () => {
+        const snapshot = scheduledWork().snapshot();
+        const arthur = snapshot.characters.find((actor) => actor.id === 'blacksmith')!;
+        const render = makeView(snapshot);
+        const sprite = render.sprites.get(arthur.id)!;
+        const key = () => render.key(arthur.id);
+        expect(key()).toBe('blacksmith/blacksmith_hammer');
+        expect(sprite.setOrigin).toHaveBeenLastCalledWith(0.5, 0.75);
+        expect(sprite.input.hitArea).toEqual({ x: 20, y: 16, width: 24, height: 32 });
+        render.refresh(snapshot, [], false);
+        render.refresh({ ...snapshot, tick: snapshot.tick + 1 }, [], false);
+        expect(sprite.anims.isPaused).toBe(true);
+        expect(sprite.play).toHaveBeenCalledOnce();
+        expect(sprite.setPosition).toHaveBeenLastCalledWith(896, 416);
+        expect(sprite.setDepth).toHaveBeenLastCalledWith(feetDepth(416, snapshot.characters.indexOf(arthur)));
+
+        const speech = conversation([line(1, arthur.id, snapshot.tick)], snapshot.tick);
+        render.refresh(snapshot, [speech]);
+        expect(key()).toBe('blacksmith/blacksmith_talk_left');
+        render.refresh(snapshot, []);
+        expect(key()).toBe('blacksmith/blacksmith_hammer');
+
+        const changed = (state: Partial<typeof arthur>) => ({
+            ...snapshot,
+            characters: snapshot.characters.map((actor) => actor.id === arthur.id ? { ...actor, ...state } : actor)
+        });
+        render.refresh(changed({ movement: 'walking', locationId: null }), [speech]);
+        expect(key()).toBe('blacksmith/blacksmith_walk_left');
+        for (const state of [{ slotIndex: 1 }, { activity: 'idle' }, { locationId: null }]) {
+            render.refresh(changed(state), []);
+            expect(key()).toBe('blacksmith/blacksmith_idle_left');
+        }
+        const hammer = clips.find((clip) => clip.role === 'work:hammer')!;
+        expect(resolveCharacterClip(arthur, clips.filter((clip) => clip !== hammer), { work: WORK_ANIMATIONS })?.key)
+            .toBe('blacksmith/blacksmith_idle_left');
+        const rightOnly = clips.map((clip) => clip === hammer ? { ...clip, facing: 'right' as const } : clip);
+        expect(resolveCharacterClip(arthur, rightOnly, { work: WORK_ANIMATIONS })?.key).toBe('blacksmith/blacksmith_idle_left');
+        render.view.clearSpeech();
+        render.refresh(initial, [], false, true);
+        expect(key()).toBe('blacksmith/blacksmith_idle_down');
+    });
+
+    it('uses feet-based selection and depth and re-resolves work on talk, pause, step, departure and reset', () => {
+        const snapshot = scheduledWork().snapshot();
+        const oliver = snapshot.characters[0];
+        const render = makeView(snapshot);
+        const sprite = render.sprites.get('farmer')!;
+        const visible = conversation([line(1, 'farmer', snapshot.tick)], snapshot.tick);
+        expect(sprite.setOrigin).toHaveBeenLastCalledWith(0.5, 0.75);
+        expect(sprite.input.hitArea).toEqual({ x: 20, y: 16, width: 24, height: 32 });
+        render.refresh(snapshot, [], false);
+        expect(sprite.anims.isPaused).toBe(true);
+        expect(sprite.setPosition).toHaveBeenLastCalledWith(oliver.x, oliver.y);
+        expect(sprite.setDepth).toHaveBeenLastCalledWith(feetDepth(oliver.y, 0));
+        render.refresh({ ...snapshot, tick: snapshot.tick + 1 }, [], false);
+        expect(sprite.play).toHaveBeenCalledOnce();
+
+        render.refresh(snapshot, [visible], false);
+        expect(render.key('farmer')).toBe(`farmer/farmer_talk_${oliver.facing}`);
+        expect(sprite.input.hitArea).toEqual({ x: 0, y: 0, width: 24, height: 32 });
+        render.refresh(snapshot, [], true);
+        expect(render.key('farmer')).toBe('farmer/farmer_sow');
+        render.refresh(snapshot, [visible], true);
+        const moved = (movement: 'idle' | 'walking') => ({
+            ...snapshot,
+            characters: snapshot.characters.map((actor) => actor.id === oliver.id
+                ? { ...actor, movement, locationId: null } : actor)
+        });
+        render.refresh(moved('walking'), [visible]);
+        expect(render.key('farmer')).toBe(`farmer/farmer_walk_${oliver.facing}`);
+        render.refresh(moved('idle'), []);
+        expect(render.key('farmer')).toBe(`farmer/farmer_idle_${oliver.facing}`);
+        render.view.clearSpeech();
+        render.refresh(initial, [], false, true);
+        expect(render.key('farmer')).toBe('farmer/farmer_idle_down');
+        expect(sprite.setPosition).toHaveBeenLastCalledWith(initial.characters[0].x, initial.characters[0].y);
+    });
+
+    it('preserves snapshots and ordered events across scheduled work departures and arrivals', () => {
+        function run(present: boolean) {
+            const world = scheduledWork();
+            world.advance(490);
+            const render = present ? makeView(world.snapshot()) : undefined;
+            const snapshots = [];
+            for (let i = 0; i < 440; i++) {
+                world.step();
+                const snapshot = world.snapshot();
+                render?.refresh(snapshot, world.conversations());
+                snapshots.push(world.snapshot());
+            }
+            if (render) expect(render.key('farmer')).toBe('farmer/farmer_sow');
+            return { snapshots, events: world.events() };
+        }
+        expect(run(true)).toEqual(run(false));
     });
 });

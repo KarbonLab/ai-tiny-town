@@ -2,7 +2,7 @@
   "pack": "Starter Village",
   "version": "2.0.1",
   "author": "TheTogi",
-  "note": "Idle and walk strips use Starter Village 2.0.1. Talk strips use the Starter Village 4.1 native 16 px variant.",
+  "note": "Idle and walk strips use Starter Village 2.0.1. Talk and work strips use the Starter Village 4.1 native 16 px variant.",
   "animations": {
     "blacksmith/blacksmith_idle_down": {
       "type": "animation",
@@ -298,6 +298,33 @@
       "frame_h": 32,
       "frames": 6,
       "fps": 8,
+      "loop": true,
+      "layout": "horizontal strip"
+    },
+    "farmer/farmer_sow": {
+      "type": "animation",
+      "frame_w": 64,
+      "frame_h": 64,
+      "frames": 6,
+      "fps": 9,
+      "loop": true,
+      "layout": "horizontal strip"
+    },
+    "merchant/merchant_offer": {
+      "type": "animation",
+      "frame_w": 64,
+      "frame_h": 64,
+      "frames": 6,
+      "fps": 7,
+      "loop": true,
+      "layout": "horizontal strip"
+    },
+    "blacksmith/blacksmith_hammer": {
+      "type": "animation",
+      "frame_w": 64,
+      "frame_h": 64,
+      "frames": 6,
+      "fps": 10,
       "loop": true,
       "layout": "horizontal strip"
     }

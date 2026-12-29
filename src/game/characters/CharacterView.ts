@@ -19,6 +19,7 @@ import {
     type ResidentAwareness,
     type ResidentInspection
 } from './residentInspector';
+import { WORK_ANIMATIONS } from './workAnimations';
 
 const HUD_DEPTH = 20_000_000;
 const LABEL_OFFSET = 34;
@@ -467,7 +468,10 @@ export class CharacterView {
 
     private clipFor(character: CharacterState): CharacterClip {
         // The same current-line entries drive bubbles and talk poses, regardless of provider.
-        const clip = resolveCharacterClip(character, this.clips, { talking: this.speeches.has(character.id) });
+        const clip = resolveCharacterClip(character, this.clips, {
+            talking: this.speeches.has(character.id),
+            work: WORK_ANIMATIONS
+        });
         if (!clip) {
             throw new Error(`Missing idle clip for ${character.artwork} facing ${character.facing}.`);
         }

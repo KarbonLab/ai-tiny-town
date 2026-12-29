@@ -5,8 +5,8 @@ The editable village is a Tiled map. Phaser renders the exported JSON: `ground` 
 ## Artwork
 
 **Art by TheTogi.** The artwork used by the game lives in
-`public/assets/village/`. Map images and resident idle and walk strips use
-Starter Village 2.0.1. The talk strips use Starter Village 4.1.
+`public/assets/village/`. Most map images and the resident idle and walk strips use Starter Village
+2.0.1. The talk and work strips and the smithy anvil use Starter Village 4.1.
 Map images are referenced relative to the tileset or exported JSON.
 Character strips are loaded separately using `characters/metadata.json`. Vite serves `public/` as the site root and copies
 it into `dist/` when building.
@@ -27,7 +27,7 @@ Tilesets, in `maps/tilesets/`, reference the artwork with paths relative to that
 | `water.tsx` | 16Ã—16 sheet, 64 tiles, 16 animated | 1 |
 | `buildings.tsx` | Collection of images, bottom-left | 10 |
 | `nature.tsx` | Collection of images, bottom-left | 6 |
-| `props.tsx` | Collection of images, bottom-left | 3 |
+| `props.tsx` | Collection of images, bottom-left | 4 |
 | `fences.tsx` | Collection of images, bottom-left | 1 |
 | `anim_fountain.tsx`, `anim_windmill.tsx`, `anim_forge.tsx` | Horizontal strip, one looping tile | 1 each |
 | `anim_chimney_smoke.tsx`, `anim_lamp_post.tsx` | Horizontal strip, one looping tile | 1 each |
@@ -45,7 +45,7 @@ Layers:
 | `water` | Tile | Animated water and shores. Any non-zero cell is non-walkable. The village pond is painted here. |
 | `above_ground` | Object | Buildings, trees, props, and fences, placed as tile objects. |
 | `animated_objects` | Object | Looping props such as the fountain, windmill, flag, smoke, and fireflies. |
-| `collision` | Object | Rectangles in top-left coordinates. `scripts/generate-navigation.mjs` fills this from the footprint catalog. Building rectangles cover the ground floor and leave the south door step open. Tree rectangles cover the trunk. Smoke and fireflies are omitted. |
+| `collision` | Object | Rectangles in top-left coordinates. `scripts/generate-navigation.mjs` fills this from the footprint catalog. Building rectangles cover the ground floor and leave the south door step open. Tree rectangles cover the trunk. Smoke, fireflies, and the non-blocking smithy anvil are omitted. |
 | `markers` | Object | Named points for homes, workplaces, social spots, and NPC spawns. |
 
 Place buildings, trees, props, and fences on `above_ground` with the Insert Tile tool. Place fountains, windmills, and the other strips on `animated_objects`. Their origin is the bottom-left of the image, so the base sits on the tile you click. Do not scale objects.

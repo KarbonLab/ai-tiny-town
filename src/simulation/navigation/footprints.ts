@@ -60,6 +60,7 @@ export const FOOTPRINTS: Readonly<Record<string, Footprint | null>> = {
     'fence_h.png': { insetLeft: 0, insetRight: 0, insetBottom: 4, height: 8 },
     'lamp_post.png': { insetLeft: 2, insetRight: 2, insetBottom: 1, height: 6 },
     'flag_banner.png': { insetLeft: 2, insetRight: 14, insetBottom: 2, height: 8 },
+    'dwarf_anvil.png': null,
     'chimney_smoke.png': null,
     'fireflies.png': null
 };

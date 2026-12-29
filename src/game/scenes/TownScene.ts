@@ -11,6 +11,7 @@ import { CharacterView, createCharacterAnimations, queueCharacterSheets } from '
 import {
     CHARACTER_METADATA_KEY, CHARACTER_METADATA_URL, TALK_CHARACTER_CLIPS, characterClips, type CharacterClip
 } from '../characters/characterClips';
+import { WORK_ANIMATIONS } from '../characters/workAnimations';
 import { DomHud, isHudKeyboardTarget } from '../hud/DomHud';
 import { MapCamera } from '../map/MapCamera';
 import { MapDebug } from '../map/MapDebug';
@@ -125,8 +126,9 @@ export class TownScene extends Scene {
             this.decisions = new DecisionOrchestrator(this.world);
             this.pendingWalk = walk;
             const artworks = [...new Set(this.world.snapshot().characters.map((character) => character.artwork))];
+            const optionalClips = [...TALK_CHARACTER_CLIPS, ...WORK_ANIMATIONS];
             this.characterClips = characterClips(metadata, artworks,
-                TALK_CHARACTER_CLIPS.filter((clip) => artworks.includes(clip.artwork)));
+                optionalClips.filter((clip) => artworks.includes(clip.artwork)));
         } catch (error) {
             this.presentMapError(error);
             return;

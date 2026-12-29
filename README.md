@@ -347,7 +347,7 @@ Open the [architecture guide](docs/html/index.html) locally in a browser. After 
 ## Asset credits
 
 **Art by TheTogi.** The village map and resident idle and walk strips use
-Starter Village 2.0.1. The nine resident talk strips use Starter Village 4.1
+Starter Village 2.0.1. The resident talk and work strips and the smithy anvil use Starter Village 4.1
 at the native 16 px scale. TheTogi granted AI Tiny Town permission to include
 the artwork files used by the project.
 The artwork is not covered by the project's MIT license. Do not redistribute

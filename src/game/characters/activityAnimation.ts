@@ -8,21 +8,23 @@ import {
     type WorkRole
 } from './characterClips';
 
-interface WorkAnimationBinding {
+export interface WorkAnimationBinding {
     readonly artwork: string;
     readonly activity: string;
     readonly locationId: string;
+    readonly slotIndex?: number;
     readonly role: WorkRole;
 }
 
-/** Presentation cues supplied by the caller. The base game uses no optional cues. */
+/** Presentation cues supplied by the caller. */
 export interface AnimationCues {
     readonly talking?: boolean;
     readonly work?: readonly WorkAnimationBinding[];
     readonly expression?: ExpressionRole;
 }
 
-type AnimationResident = Pick<CharacterState, 'artwork' | 'facing' | 'movement' | 'activity' | 'locationId'>;
+type AnimationResident = Pick<CharacterState, 'artwork' | 'facing' | 'movement' | 'activity' | 'locationId'>
+    & Partial<Pick<CharacterState, 'slotIndex'>>;
 
 /** Resolve only against usable clips. The selected pose never writes to the resident. */
 export function resolveCharacterClip(
@@ -40,7 +42,9 @@ export function resolveCharacterClip(
     }
     const locationId = logicalLocationId(resident);
     const work = cues.work?.find((binding) => binding.artwork === resident.artwork
-        && binding.activity === resident.activity && binding.locationId === locationId);
+        && resident.movement === 'idle'
+        && binding.activity === resident.activity && binding.locationId === locationId
+        && (binding.slotIndex === undefined || binding.slotIndex === resident.slotIndex));
     const workClip = work && (find(work.role) ?? find(work.role, 'fixed'));
     return workClip ?? (cues.expression && find(cues.expression)) ?? find('idle');
 }
