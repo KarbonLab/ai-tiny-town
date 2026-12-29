@@ -8,7 +8,12 @@ interface LoadFile {
 }
 
 /** Queue every texture the parsed map references, then build layers and sprites. */
-export function loadVillageTextures(scene: Scene, parsed: ParsedVillageMap, onReady: () => void): void {
+export function loadVillageTextures(
+    scene: Scene,
+    parsed: ParsedVillageMap,
+    onReady: () => void,
+    onFailure: (error: MapDataError) => void
+): void {
     const missing: string[] = [];
     const pending = parsed.textures.filter((texture) => !scene.textures.exists(texture.key));
 
@@ -21,15 +26,19 @@ export function loadVillageTextures(scene: Scene, parsed: ParsedVillageMap, onRe
         scene.load.image(texture.key, texture.url);
     }
 
+    const mapKeys = new Set(pending.map((texture) => texture.key));
     const onError = (file: LoadFile) => {
-        missing.push(`${file.key} (${file.src || 'unresolved url'})`);
+        if (mapKeys.has(file.key)) {
+            missing.push(`${file.key} (${file.src || 'unresolved url'})`);
+        }
     };
 
     scene.load.on('loaderror', onError);
     scene.load.once('complete', () => {
         scene.load.off('loaderror', onError);
         if (missing.length > 0) {
-            throw new MapDataError(missing.map((line) => `Missing map texture: ${line}`));
+            onFailure(new MapDataError(missing.map((line) => `Missing map texture: ${line}`)));
+            return;
         }
         onReady();
     });

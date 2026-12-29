@@ -10,7 +10,8 @@ import type { EncounterNotice } from '../../simulation/encounters';
 import type { CommandResult, WorldSnapshot } from '../../simulation/World';
 import { feetDepth } from '../map/depth';
 import { keepInWorld, keepOnUi } from '../map/uiCamera';
-import type { CharacterClip } from './characterClips';
+import { characterHitArea, resolveCharacterClip } from './activityAnimation';
+import { isRequiredCharacterClip, validateCharacterStrip, type CharacterClip } from './characterClips';
 import {
     executedActivityLabel,
     inspectResident,
@@ -54,7 +55,7 @@ export class CharacterView {
     /** Authoritative position after the latest simulation step. */
     private readonly current = new Map<string, { x: number; y: number }>();
     private readonly presented = new Map<string, { x: number; y: number }>();
-    private simulationRunning = true;
+    private clips: readonly CharacterClip[] = [];
     private readonly indicator: GameObjects.Graphics;
     private readonly locationNames: ReadonlyMap<string, string>;
     private readonly places: readonly InspectionPlace[];
@@ -174,19 +175,23 @@ export class CharacterView {
         return this.presented.get(id);
     }
 
-    createSprites(scene: Scene, snapshot: WorldSnapshot): void {
+    createSprites(snapshot: WorldSnapshot, clips: readonly CharacterClip[], running: boolean): void {
+        this.clips = clips;
+        const scene = this.scene;
         snapshot.characters.forEach((character, index) => {
             if (this.sprites.has(character.id)) {
                 return;
             }
-            const sprite = keepInWorld(
-                scene,
-                scene.add.sprite(character.x, character.y, animationKey(character), 0)
-            );
-            sprite.setOrigin(0.5, 1);
+            const clip = this.clipFor(character);
+            const sprite = keepInWorld(scene, scene.add.sprite(character.x, character.y, clip.key, 0));
             sprite.setName(character.id);
             sprite.setData('characterId', character.id);
-            sprite.setInteractive({ useHandCursor: true });
+            sprite.setInteractive({
+                useHandCursor: true,
+                hitArea: characterHitArea(clip.origin),
+                hitAreaCallback: (area: ReturnType<typeof characterHitArea>, x: number, y: number) =>
+                    x >= area.x && x <= area.x + area.width && y >= area.y && y <= area.y + area.height
+            });
             sprite.setDepth(feetDepth(character.y, index));
             this.sprites.set(character.id, sprite);
             const label = keepOnUi(
@@ -211,7 +216,7 @@ export class CharacterView {
             this.current.set(character.id, point);
             this.presented.set(character.id, point);
         });
-        this.sync(snapshot);
+        this.sync(snapshot, running);
     }
 
     /** Nearby residents and conversation views come from the simulation, not from sprite overlap. */
@@ -277,7 +282,7 @@ export class CharacterView {
         this.awarenessConversations = [];
     }
 
-    sync(snapshot: WorldSnapshot): void {
+    sync(snapshot: WorldSnapshot, running: boolean, reset = false): void {
         this.latest = snapshot;
         snapshot.characters.forEach((character) => {
             const sprite = this.sprites.get(character.id);
@@ -285,7 +290,7 @@ export class CharacterView {
                 return;
             }
             const next = { x: character.x, y: character.y };
-            const shown = this.current.get(character.id);
+            const shown = reset ? undefined : this.current.get(character.id);
             if (!shown || shown.x !== next.x || shown.y !== next.y) {
                 this.previous.set(character.id, shown ?? next);
                 this.current.set(character.id, next);
@@ -295,16 +300,18 @@ export class CharacterView {
                 this.previous.set(character.id, next);
                 this.current.set(character.id, next);
             }
-            this.applyClip(sprite, character);
+            applyCharacterClip(sprite, this.clipFor(character), running, reset);
         });
+        if (reset || !running) {
+            this.present(1);
+        }
     }
 
     /**
      * Draws sprites between the previous and current simulation positions.
      * Alpha 1 matches the current snapshot. Neither position is read back from the sprite.
      */
-    present(alpha: number, simulationRunning = true): void {
-        this.simulationRunning = simulationRunning;
+    present(alpha: number): void {
         const snapshot = this.latest;
         if (!snapshot) {
             return;
@@ -322,7 +329,6 @@ export class CharacterView {
             sprite.setPosition(x, y);
             sprite.setDepth(feetDepth(y, index));
             this.presented.set(character.id, { x, y });
-            this.applyClip(sprite, character);
         });
         this.drawSelection(snapshot);
         this.placeActivityLabels(snapshot);
@@ -459,21 +465,35 @@ export class CharacterView {
         }
     }
 
-    private applyClip(sprite: GameObjects.Sprite, character: CharacterState): void {
-        const key = animationKey(character);
-        if (sprite.anims.currentAnim?.key !== key) {
-            sprite.play(key);
+    private clipFor(character: CharacterState): CharacterClip {
+        const clip = resolveCharacterClip(character, this.clips);
+        if (!clip) {
+            throw new Error(`Missing idle clip for ${character.artwork} facing ${character.facing}.`);
         }
-        const freezeWalk = !this.simulationRunning && character.activity === 'walking';
-        if (freezeWalk) {
-            if (!sprite.anims.isPaused) {
-                sprite.anims.pause();
-            }
-        } else if (sprite.anims.isPaused) {
-            sprite.anims.resume();
+        return clip;
+    }
+}
+
+export function applyCharacterClip(
+    sprite: GameObjects.Sprite,
+    clip: CharacterClip,
+    running: boolean,
+    restart = false
+): void {
+    if (restart || sprite.anims.currentAnim?.key !== clip.key) {
+        sprite.play(clip.key);
+        sprite.setOrigin(clip.origin.x / clip.frameWidth, clip.origin.y / clip.frameHeight);
+        if (sprite.input) {
+            Object.assign(sprite.input.hitArea, characterHitArea(clip.origin));
         }
     }
-
+    if (!running && clip.role !== 'idle') {
+        if (!sprite.anims.isPaused) {
+            sprite.anims.pause();
+        }
+    } else if (sprite.anims.isPaused) {
+        sprite.anims.resume();
+    }
 }
 
 export function queueCharacterSheets(scene: Scene, clips: readonly CharacterClip[]): void {
@@ -487,28 +507,38 @@ export function queueCharacterSheets(scene: Scene, clips: readonly CharacterClip
     }
 }
 
-export function createCharacterAnimations(scene: Scene, clips: readonly CharacterClip[]): void {
+/** Register only successfully loaded strips and keep malformed optional clips out of resolution. */
+export function createCharacterAnimations(scene: Scene, clips: readonly CharacterClip[]): CharacterClip[] {
+    const available: CharacterClip[] = [];
     for (const clip of clips) {
-        if (scene.anims.exists(clip.key)) {
-            continue;
+        try {
+            if (!scene.textures.exists(clip.key)) {
+                throw new Error(`Could not load ${clip.url}.`);
+            }
+            const texture = scene.textures.get(clip.key);
+            const image = texture.getSourceImage();
+            validateCharacterStrip(clip, image.width, image.height);
+            const frames = scene.anims.generateFrameNumbers(clip.key, { start: 0, end: clip.frames - 1 });
+            if (frames.length !== clip.frames) {
+                throw new Error(`${clip.key} has ${frames.length} loaded frames; expected ${clip.frames}.`);
+            }
+            if (!scene.anims.exists(clip.key)) {
+                scene.anims.create({
+                    key: clip.key,
+                    frames,
+                    frameRate: clip.frameRate,
+                    repeat: clip.loop ? -1 : 0
+                });
+            }
+            available.push(clip);
+        } catch (error) {
+            if (isRequiredCharacterClip(clip)) {
+                throw error;
+            }
+            console.warn('Optional character animation unavailable:', error);
         }
-        scene.anims.create({
-            key: clip.key,
-            frames: scene.anims.generateFrameNumbers(clip.key, { start: 0, end: clip.frames - 1 }),
-            frameRate: clip.frameRate,
-            repeat: clip.loop ? -1 : 0
-        });
     }
-}
-
-/**
- * Clip key from the snapshot activity and facing. Walking uses the walk
- * strip; every other activity uses idle. The clip is not inferred from
- * interpolated sprite motion.
- */
-export function animationKey(character: CharacterState): string {
-    const motion = character.activity === 'walking' ? 'walk' : 'idle';
-    return `${character.artwork}/${character.artwork}_${motion}_${character.facing}`;
+    return available;
 }
 
 function conversationStatusLabel(phase: ConversationActivePhase): string {

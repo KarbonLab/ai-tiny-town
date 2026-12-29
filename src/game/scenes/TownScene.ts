@@ -169,14 +169,14 @@ export class TownScene extends Scene {
         loadVillageTextures(this, this.map, () => {
             try {
                 buildVillageMap(this, mapJson, this.map);
-                createCharacterAnimations(this, this.characterClips);
+                const availableClips = createCharacterAnimations(this, this.characterClips);
                 if (this.world) {
-                    this.characters?.createSprites(this, this.world.snapshot());
+                    this.characters?.createSprites(this.world.snapshot(), availableClips, this.running);
                 }
             } catch (error) {
                 this.presentMapError(error);
             }
-        });
+        }, (error) => this.presentMapError(error));
     }
 
     private presentMapError(error: unknown): void {
@@ -232,7 +232,7 @@ export class TownScene extends Scene {
         }
 
         // Blend between the previous and current simulation positions. The sprite is never written back.
-        this.characters?.present(this.running ? this.accumulatorMs / msPerTick : 1, this.running);
+        this.characters?.present(this.running ? this.accumulatorMs / msPerTick : 1);
         if (this.paths?.visible) {
             this.paths.redraw(this.world.snapshot(), this.characters);
         }
@@ -273,7 +273,8 @@ export class TownScene extends Scene {
         this.accumulatorMs = 0;
         this.notice = 'Manual.';
         this.hud?.resetEmotionalEditor();
-        this.refreshHud();
+        this.characters?.clearSpeech();
+        this.refreshHud(true);
     }
 
     private createHud() {
@@ -507,7 +508,7 @@ export class TownScene extends Scene {
         });
     }
 
-    private refreshHud() {
+    private refreshHud(resetPresentation = false) {
         if (!this.world || !this.hud) {
             return;
         }
@@ -518,7 +519,7 @@ export class TownScene extends Scene {
             this.world.conversations()
         );
         this.syncSpeech();
-        this.characters?.sync(snapshot);
+        this.characters?.sync(snapshot, this.running, resetPresentation);
 
         this.hud.setClock({
             day: snapshot.day,
