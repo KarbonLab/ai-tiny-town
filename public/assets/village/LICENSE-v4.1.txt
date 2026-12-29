@@ -1,0 +1,32 @@
+Starter Village - Top-Down RPG Pixel Art Pack
+Copyright (c) TheTogi
+
+FREE LICENSE
+You MAY:
+  - use these assets in personal and commercial games and projects
+  - modify, recolor and edit them for your projects
+You may NOT:
+  - resell or redistribute the assets themselves (original or modified),
+    including as part of another asset pack, template or bundle
+  - use them to train AI / machine-learning models
+  - use them in NFT / crypto projects
+
+Credit is appreciated but not required: "Art by TheTogi"
+Made with custom procedural code written with AI (LLM) assistance.
+No AI image generators were used.
+
+QUESTIONS BUYERS ASK
+--------------------
+  Q: May I sell a game that uses these assets?
+  A: Yes. On any store, with ads or in-app purchases too. There is no limit on copies and no extra fee.
+  Q: Do I have to give credit?
+  A: No, but it helps: "Art by TheTogi", https://thetogi.itch.io/
+  Q: May I change the art?
+  A: Yes. Recolour, cut and extend it as you like. The changed art follows the same licence.
+  Q: My game is open source. May I put the files in a public repository?
+  A: Only as part of the playable game, with a note that the art is not covered by your code licence
+     and may not be taken out and shared on its own.
+  Q: May I give the files to an artist or a programmer who works for me?
+  A: Yes, for the work on your project. They may not keep the files for other projects. Those need their own copy.
+  Q: May an AI code assistant work in a project that holds these files?
+  A: Yes. Writing code with it is fine. Training an AI model on the art is not.

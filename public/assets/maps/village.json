@@ -241,7 +241,7 @@
                  "y":368
                 }, 
                 {
-                 "gid":237,
+                 "gid":238,
                  "height":54,
                  "id":15,
                  "name":"",
@@ -475,7 +475,7 @@
                  "y":144
                 }, 
                 {
-                 "gid":252,
+                 "gid":253,
                  "height":34,
                  "id":34,
                  "name":"",
@@ -488,7 +488,7 @@
                  "y":288
                 }, 
                 {
-                 "gid":252,
+                 "gid":253,
                  "height":34,
                  "id":35,
                  "name":"",
@@ -501,7 +501,7 @@
                  "y":288
                 }, 
                 {
-                 "gid":252,
+                 "gid":253,
                  "height":34,
                  "id":36,
                  "name":"",
@@ -514,7 +514,7 @@
                  "y":288
                 }, 
                 {
-                 "gid":252,
+                 "gid":253,
                  "height":34,
                  "id":37,
                  "name":"",
@@ -527,7 +527,7 @@
                  "y":256
                 }, 
                 {
-                 "gid":252,
+                 "gid":253,
                  "height":34,
                  "id":38,
                  "name":"",
@@ -540,7 +540,7 @@
                  "y":256
                 }, 
                 {
-                 "gid":252,
+                 "gid":253,
                  "height":34,
                  "id":39,
                  "name":"",
@@ -553,7 +553,7 @@
                  "y":368
                 }, 
                 {
-                 "gid":252,
+                 "gid":253,
                  "height":34,
                  "id":40,
                  "name":"",
@@ -566,7 +566,7 @@
                  "y":368
                 }, 
                 {
-                 "gid":252,
+                 "gid":253,
                  "height":34,
                  "id":41,
                  "name":"",
@@ -579,7 +579,7 @@
                  "y":288
                 }, 
                 {
-                 "gid":252,
+                 "gid":253,
                  "height":34,
                  "id":42,
                  "name":"",
@@ -592,7 +592,7 @@
                  "y":368
                 }, 
                 {
-                 "gid":252,
+                 "gid":253,
                  "height":34,
                  "id":43,
                  "name":"",
@@ -761,7 +761,7 @@
                  "y":176
                 }, 
                 {
-                 "gid":221,
+                 "gid":222,
                  "height":16,
                  "id":62,
                  "name":"",
@@ -774,7 +774,7 @@
                  "y":464
                 }, 
                 {
-                 "gid":221,
+                 "gid":222,
                  "height":16,
                  "id":63,
                  "name":"",
@@ -787,7 +787,7 @@
                  "y":464
                 }, 
                 {
-                 "gid":221,
+                 "gid":222,
                  "height":16,
                  "id":64,
                  "name":"",
@@ -800,7 +800,7 @@
                  "y":464
                 }, 
                 {
-                 "gid":221,
+                 "gid":222,
                  "height":16,
                  "id":65,
                  "name":"",
@@ -813,7 +813,7 @@
                  "y":464
                 }, 
                 {
-                 "gid":221,
+                 "gid":222,
                  "height":16,
                  "id":66,
                  "name":"",
@@ -826,7 +826,7 @@
                  "y":464
                 }, 
                 {
-                 "gid":221,
+                 "gid":222,
                  "height":16,
                  "id":67,
                  "name":"",
@@ -839,7 +839,7 @@
                  "y":464
                 }, 
                 {
-                 "gid":221,
+                 "gid":222,
                  "height":16,
                  "id":68,
                  "name":"",
@@ -852,7 +852,7 @@
                  "y":464
                 }, 
                 {
-                 "gid":221,
+                 "gid":222,
                  "height":16,
                  "id":69,
                  "name":"",
@@ -865,7 +865,7 @@
                  "y":464
                 }, 
                 {
-                 "gid":221,
+                 "gid":222,
                  "height":16,
                  "id":70,
                  "name":"",
@@ -879,7 +879,7 @@
                 },
             
                 {
-                 "gid":221,
+                 "gid":222,
                  "height":16,
                  "id":71,
                  "name":"",
@@ -890,6 +890,19 @@
                  "width":16,
                  "x":656,
                  "y":464
+                },
+                {
+                 "gid":220,
+                 "height":24,
+                 "id":154,
+                 "name":"smithy_anvil",
+                 "opacity":1,
+                 "rotation":0,
+                 "type":"",
+                 "visible":true,
+                 "width":26,
+                 "x":908,
+                 "y":436
                 }],
          "opacity":1,
          "type":"objectgroup",
@@ -903,7 +916,7 @@
          "name":"animated_objects",
          "objects":[
                 {
-                 "gid":222,
+                 "gid":223,
                  "height":50,
                  "id":5,
                  "name":"fountain",
@@ -916,7 +929,7 @@
                  "y":320
                 }, 
                 {
-                 "gid":228,
+                 "gid":229,
                  "height":114,
                  "id":33,
                  "name":"",
@@ -929,7 +942,7 @@
                  "y":112
                 }, 
                 {
-                 "gid":260,
+                 "gid":261,
                  "height":32,
                  "id":56,
                  "name":"",
@@ -942,7 +955,7 @@
                  "y":416
                 }, 
                 {
-                 "gid":260,
+                 "gid":261,
                  "height":32,
                  "id":57,
                  "name":"",
@@ -955,7 +968,7 @@
                  "y":112
                 }, 
                 {
-                 "gid":260,
+                 "gid":261,
                  "height":32,
                  "id":58,
                  "name":"",
@@ -968,7 +981,7 @@
                  "y":464
                 }, 
                 {
-                 "gid":254,
+                 "gid":255,
                  "height":36,
                  "id":59,
                  "name":"",
@@ -981,7 +994,7 @@
                  "y":224
                 }, 
                 {
-                 "gid":242,
+                 "gid":243,
                  "height":24,
                  "id":60,
                  "name":"",
@@ -994,7 +1007,7 @@
                  "y":224
                 }, 
                 {
-                 "gid":242,
+                 "gid":243,
                  "height":24,
                  "id":61,
                  "name":"",
@@ -2327,7 +2340,7 @@
          "y":0
         }],
  "nextlayerid":7,
- "nextobjectid":154,
+ "nextobjectid":155,
  "orientation":"orthogonal",
  "renderorder":"right-down",
  "tiledversion":"1.12.2",
@@ -2825,7 +2838,7 @@
          "name":"props",
          "objectalignment":"bottomleft",
          "spacing":0,
-         "tilecount":3,
+         "tilecount":4,
          "tileheight":34,
          "tiles":[
                 {
@@ -2845,12 +2858,18 @@
                  "image":"..\/village\/props\/signpost.png",
                  "imageheight":22,
                  "imagewidth":18
+                },
+                {
+                 "id":19,
+                 "image":"..\/village\/props\/dwarf_anvil.png",
+                 "imageheight":24,
+                 "imagewidth":26
                 }],
          "tilewidth":36
         }, 
         {
          "columns":0,
-         "firstgid":220,
+         "firstgid":221,
          "margin":0,
          "name":"fences",
          "objectalignment":"bottomleft",
@@ -2868,7 +2887,7 @@
         }, 
         {
          "columns":6,
-         "firstgid":222,
+         "firstgid":223,
          "image":"..\/village\/buildings\/fountain_anim.png",
          "imageheight":50,
          "imagewidth":324,
@@ -2911,7 +2930,7 @@
         }, 
         {
          "columns":8,
-         "firstgid":228,
+         "firstgid":229,
          "image":"..\/village\/buildings\/windmill_anim.png",
          "imageheight":114,
          "imagewidth":688,
@@ -2962,7 +2981,7 @@
         }, 
         {
          "columns":6,
-         "firstgid":236,
+         "firstgid":237,
          "image":"..\/village\/buildings\/blacksmith_forge_anim.png",
          "imageheight":54,
          "imagewidth":384,
@@ -3005,7 +3024,7 @@
         }, 
         {
          "columns":8,
-         "firstgid":242,
+         "firstgid":243,
          "image":"..\/village\/animations\/chimney_smoke.png",
          "imageheight":24,
          "imagewidth":112,
@@ -3056,7 +3075,7 @@
         }, 
         {
          "columns":4,
-         "firstgid":250,
+         "firstgid":251,
          "image":"..\/village\/animations\/lamp_post.png",
          "imageheight":34,
          "imagewidth":48,
@@ -3091,7 +3110,7 @@
         }, 
         {
          "columns":6,
-         "firstgid":254,
+         "firstgid":255,
          "image":"..\/village\/animations\/flag_banner.png",
          "imageheight":36,
          "imagewidth":132,
@@ -3134,7 +3153,7 @@
         }, 
         {
          "columns":8,
-         "firstgid":260,
+         "firstgid":261,
          "image":"..\/village\/animations\/fireflies.png",
          "imageheight":32,
          "imagewidth":256,

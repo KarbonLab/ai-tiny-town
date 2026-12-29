@@ -11,7 +11,7 @@
     <div class="layout">
         <aside class="sidebar">
             <p class="brand">AI Tiny Town</p>
-            <p class="brand-sub">Architecture and developer guide for v0.1.0 Experimental Preview</p>
+            <p class="brand-sub">Architecture and developer guide for v0.1.1 Bringing the Village to Life</p>
             <p class="nav-label">Contents</p>
             <nav aria-label="Documentation sections">
                 <ol>
@@ -50,7 +50,7 @@
             <header class="hero">
                 <h1>AI Tiny Town architecture guide</h1>
                 <p class="lede">A small, deterministic village simulation. Residents follow daily routines, walk, meet, and talk. A language model may suggest spoken lines. The simulation still decides what actually happens.</p>
-                <p>This guide explains the v0.1.0 simulation, rendering, and decision bridge.</p>
+                <p>This guide explains the v0.1.1 release candidate’s simulation, rendering, and decision bridge.</p>
             </header>
 
             <section id="quick-demo">
@@ -306,7 +306,9 @@ OLLAMA_MODEL=qwen2.5:3b</code></pre>
                 <p>The runtime map is <code>public/assets/maps/village.json</code>. Ground and water are tile layers, so animated water advances on Phaser's clock. Buildings, trees, props, and strip animations are sprites. Tiled stores tile objects at the bottom-left of the image; Phaser sprites use a bottom-centre origin. Static and animated sprites share one depth key: the bottom edge, plus an optional <code>depthOffset</code>, plus a tiny tie-break from the object id. Map editing is described in <a href="pages/tiled.html">docs/TILED.md</a>.</p>
 
                 <h3>Character views and animations</h3>
-                <p>Each resident is a 24Ã—32 sprite with the origin at the bottom centre. Idle and walk clips take frame count and rate from the pack metadata. The clip follows snapshot activity and facing, not interpolated sprite motion. Walk frames freeze while the simulation is paused. A click selects a resident. Escape or a click on empty ground clears the selection.</p>
+                <p>The character catalog defines frame dimensions, counts, rates, origins, and directional coverage per clip. A presentation resolver uses authoritative facing and movement, visible speech, qualified work locations, and eligible mood gestures. Priority runs from movement to speech, work, expression, and idle. Missing directional artwork falls back safely while preserving facing and visible speech.</p>
+                <p>Happy and Angry use one six-frame gesture at 8 fps per continuous positive mood. Higher-priority poses can interrupt it. Pause freezes movement, talk, work, and expression playback. Idle loops continue. An unchanged clip keeps its current frame sequence until presentation resets. Sprite depth and the 24×32 selection footprint use the resident’s feet across clips of different sizes. The view never changes simulation coordinates, moods, or schedules.</p>
+                <p>Oliver sows at the farm, Arthur hammers at the non-blocking smithy anvil, and Clara offers goods at the market. These poses represent activities already in the schedule.</p>
 
                 <h3>Movement interpolation</h3>
                 <p>The scene draws each resident between the previous and current authoritative positions, using the fraction left in the accumulator:</p>
@@ -546,7 +548,7 @@ npm run build</code></pre>
                 </ul>
 
                 <h3>Future direction</h3>
-                <p>The public roadmap is in <a href="pages/roadmap.html">docs/ROADMAP.md</a>. v0.1.0 already includes a deterministic village simulation, daily schedules and encounters, and personalities, emotions, and local LLM conversations. Planned work includes persistent village state, relationships, compact memories, needs and motivations, autonomous decisions, economy and player influence, expanded activity animations, and recorded replay. A public playable web prototype is deferred. This guide does not add release dates or new roadmap commitments.</p>
+                <p>The public roadmap is in <a href="pages/roadmap.html">docs/ROADMAP.md</a>. The v0.1.1 release candidate adds speaker, occupational, and one-shot emotional animations. Planned work starts with persistent village state, individual relationships, and compact memories, followed by needs and motivations and village economy and player influence. More activity animations and recorded replay remain planned. A public playable web prototype is deferred. This guide does not add release dates or new roadmap commitments.</p>
             </section>
 
             <section id="credits">

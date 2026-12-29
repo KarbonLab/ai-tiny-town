@@ -1,5 +1,5 @@
 /**
- * Resident emotional state is mutable World data. It colours spoken lines only.
+ * Resident emotional state is mutable World data. It informs spoken lines and presentation.
  * Personality profiles stay immutable and separate. Nothing here moves a
  * resident, changes a schedule, or authorizes a trade, promise, or other action.
  */

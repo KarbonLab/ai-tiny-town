@@ -2,7 +2,7 @@
 
 AI Tiny Town is an experimental, Tamagotchi-inspired village simulation. A small pixel-art town runs on its own: residents follow daily routines, walk between places, meet, and talk. Language models can suggest what they say. The simulation still decides what actually happens.
 
-This repository is prepared for a first free public experimental release, **v0.1.0 Experimental Preview**, under the [KarbonLab](https://karbonlab.dev) GitHub organization. It is an experiment, not a production game engine.
+This repository contains the **v0.1.1 release candidate, Bringing the Village to Life**, from [KarbonLab](https://karbonlab.dev). The current published release is **v0.1.0 Experimental Preview**.
 
 Official website: [https://karbonlab.dev](https://karbonlab.dev)
 
@@ -38,11 +38,17 @@ Currently implemented:
 - Deterministic daily schedules and automatic walking between locations
 - Pathfinding, collision, and standing slots so residents can share a destination
 - Encounters when residents stay near each other
-- Short three-line conversations with speech bubbles and a journal
+- Short three-line conversations with speech bubbles, speaker animations, and a journal
+- Occupational animations for Oliver at the farm, Arthur at the smithy, and Clara at the market
+- Brief Happy and Angry expressions for all three residents
 - Personality profiles used for dialogue wording
 - Editable moods, intensity, and a short personal opinion
 - An inspector, activity labels, map overlays, and clock controls
 - Three conversation modes: **Rules**, **Simulated**, and **Ollama**
+
+Oliver sows, Arthur hammers at a decorative anvil, and Clara offers goods. These animations illustrate existing scheduled activities. Farming, crafting, trading, and inventory mechanics are future work.
+
+The current speaker animates while their line is visible. Talk and emotional clips cover down, left, and right. When facing up, the resident keeps their facing and uses idle when eligible for the unsupported pose. Positive Happy and Angry moods can trigger one gesture per continuous mood. Finishing a gesture leaves the mood in place.
 
 Rules mode is the default and does not need a language model. The page still polls `/api/health` so the HUD can show whether the decision server is available. Simulated mode uses a fixed development line. Ollama mode asks a local decision server for each conversation line. If the model is late, missing, or returns invalid text, the simulation speaks a rules fallback and keeps going.
 
@@ -310,8 +316,8 @@ Confirm `public/assets/maps/village.json` exists. If you edited the `.tmx` file,
 
 ## Planned experiments
 
-v0.1.0 already includes a deterministic village simulation, daily schedules
-and encounters, and personalities, emotions, and local LLM conversations.
+The next major development direction is persistent village state, individual
+relationships, and compact individual memories.
 
 These later directions are planned, not current features:
 
@@ -319,7 +325,7 @@ These later directions are planned, not current features:
 - Individual relationships and compact memories
 - Needs, motivations, and autonomous decisions
 - Village economy and player influence
-- Expanded activity animations
+- More activity animations and furniture interactions, including eating and sleeping
 - Recorded decisions and deterministic replay
 
 A public playable web prototype is deferred.
@@ -346,8 +352,10 @@ Open the [architecture guide](docs/html/index.html) locally in a browser. After 
 
 ## Asset credits
 
-**Art by TheTogi.** The village uses Starter Village 2.0.1. TheTogi granted
-AI Tiny Town permission to include the artwork files used by the project.
+**Art by TheTogi.** The village map and resident idle and walk strips use
+Starter Village 2.0.1. The resident talk, work, and expression strips and the smithy anvil use TheTogi’s
+Starter Village 4.1 update at the native 16 px scale. TheTogi granted AI Tiny Town permission to include
+the artwork files used by the project.
 The artwork is not covered by the project's MIT license. Do not redistribute
 it as a separate asset pack or use it for AI training.
 [Original asset page](https://thetogi.itch.io/starter-village-top-down-rpg-pack)

@@ -1,12 +1,14 @@
 AI Tiny Town — Starter Village artwork
 
 Art by TheTogi
-Starter Village 2.0.1
+Starter Village 2.0.1 (map, idle and walk artwork)
+Starter Village 4.1 (nine talk strips, three work strips, 18 expression strips and the smithy anvil from the native 16 px variant)
 Original asset page: https://thetogi.itch.io/starter-village-top-down-rpg-pack
 Project-specific permission: https://thetogi.itch.io/starter-village-top-down-rpg-pack#comments
 
 TheTogi permits AI Tiny Town to include the artwork it uses in its public
 project. The artwork is not covered by the project's MIT software license.
 Do not redistribute the artwork as a separate asset pack or use it for AI
-training. The original license and its other applicable terms are preserved
-in assets/village/LICENSE.txt.
+training. The artwork is included as part of the playable game.
+The original licenses are preserved in assets/village/LICENSE.txt (2.0.1)
+and assets/village/LICENSE-v4.1.txt (4.1, including its FAQ).
