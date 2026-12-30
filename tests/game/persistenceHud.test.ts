@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { inspectRelationships, type ResidentRelationshipView } from '../../src/game/characters/residentInspector';
+import { inspectMemories, inspectRelationships, type ResidentMemoryView, type ResidentRelationshipView } from '../../src/game/characters/residentInspector';
 import { DomHud, isHudKeyboardTarget, type HudHandlers } from '../../src/game/hud/DomHud';
 import type { PersistenceView } from '../../src/game/persistence/PersistenceControls';
 import { DEFAULT_EMOTIONAL_STATE, moodLabel, type EmotionalState } from '../../src/shared/emotions';
@@ -71,19 +71,24 @@ function hudFixture() {
     class SelectDouble extends ElementDouble {
         readonly options = ['neutral', 'happy', 'angry'];
     }
-    class InputDouble extends ElementDouble {}
+    class InputDouble extends ElementDouble {
+        focus() { activeElement = this; }
+    }
     vi.stubGlobal('HTMLSelectElement', SelectDouble);
     vi.stubGlobal('HTMLInputElement', InputDouble);
     const mood = new SelectDouble('emotion-mood');
     const opinion = new InputDouble('emotion-opinion');
     const indicator = new ElementDouble('emotion-unapplied');
     const relationshipRows = new ElementDouble();
+    const memoryRows = new ElementDouble();
+    const memoryEmpty = new ElementDouble();
     const perspective = new ElementDouble();
     const nodes: Record<string, unknown> = {
         app: root, 'save-summary': summary, 'save-feedback': feedback,
         'inspector-empty': new ElementDouble(), 'inspector-details': new ElementDouble(),
         'inspector-relationship-rows': relationshipRows,
         'inspector-relationship-perspective': perspective,
+        'inspector-memory-rows': memoryRows, 'inspector-memory-empty': memoryEmpty,
         'emotion-mood': mood, 'emotion-opinion': opinion, 'emotion-unapplied': indicator
     };
     vi.stubGlobal('document', {
@@ -100,7 +105,7 @@ function hudFixture() {
     return {
         hud: new DomHud(handlers as unknown as HudHandlers),
         handlers, save, load, remove, summary, feedback, body,
-        apply, reset, mood, opinion, indicator, relationshipRows, perspective,
+        apply, reset, mood, opinion, indicator, relationshipRows, perspective, memoryRows, memoryEmpty,
         click: (button: ButtonDouble) => listeners.get('click')?.({ target: button }),
         edit: (field: ElementDouble, value: string) => {
             field.value = value;
@@ -156,11 +161,11 @@ describe('persistence HUD with a DOM double', () => {
 });
 
 function inspect(hud: DomHud, residentId: string, state: EmotionalState = DEFAULT_EMOTIONAL_STATE,
-    relationships: readonly ResidentRelationshipView[] = [], cursor = 0): void {
+    relationships: readonly ResidentRelationshipView[] = [], cursor = 0, memories: readonly ResidentMemoryView[] = []): void {
     hud.setInspector({
         inspection: {
             residentId, name: residentId, occupation: 'Resident', fields: [], lines: [], timeline: [],
-            cursor, personality: null, relationships, emotionalState: { ...state, moodLabel: moodLabel(state.mood) }
+            cursor, personality: null, relationships, memories, emotionalState: { ...state, moodLabel: moodLabel(state.mood) }
         },
         destinationLabel: 'To: —',
         commandsEnabled: true
@@ -237,6 +242,110 @@ describe('emotional inspector HUD with a DOM double', () => {
             DEFAULT_EMOTIONAL_STATE,
             { mood: 'happy', intensity: 0, opinion: 'The forge is ready.' }
         ]);
+    });
+});
+
+
+describe('Memories inspector HUD', () => {
+    it('renders attributed quotes as text and keeps age refreshes independent of focus and emotional edits', () => {
+        const { hud, memoryRows, memoryEmpty, apply, edit, focus, indicator, opinion, relationshipRows } = hudFixture();
+        const roster = [{ id: 'a', name: 'Arthur' }, { id: 'b', name: 'Oliver' }];
+        const relationships = inspectRelationships('a', roster, () => 3);
+        inspect(hud, 'a', undefined, relationships);
+        expect(memoryEmpty.hidden).toBe(false);
+        expect(memoryRows.children).toEqual([]);
+
+        const memories: ResidentMemoryView[] = [{
+            counterpartName: 'Oliver', quote: '<b>Blue & silver</b>', firstHeardAge: 'just now',
+            latestHeardAge: null, tone: 'friendly', source: 'Rules'
+        }];
+        inspect(hud, 'a', undefined, relationships, 0, memories);
+        expect(memoryEmpty.hidden).toBe(true);
+        expect(memoryRows.children[0].children.map(node => [node.id, node.textContent])).toEqual([
+            ['p', 'Heard from Oliver'], ['q', '<b>Blue & silver</b>'],
+            ['small', 'First heard just now · Reply tone Friendly · Rules']
+        ]);
+        expect(memoryRows.children[0].children[1].children).toEqual([]);
+        const row = memoryRows.children[0];
+
+        opinion.focus();
+        edit(opinion, 'An unfinished thought.');
+        inspect(hud, 'a', undefined, relationships, 0.1, memories);
+        expect(memoryRows.children[0]).toBe(row);
+        inspect(hud, 'a', undefined, relationships, 0.2, [{
+            ...memories[0], firstHeardAge: '2 min ago', latestHeardAge: 'just now'
+        }]);
+        expect(memoryRows.children[0].children[2].textContent)
+            .toBe('First heard 2 min ago · Last heard just now · Reply tone Friendly · Rules');
+        expect(focus()).toBe(opinion);
+        expect(opinion.value).toBe('An unfinished thought.');
+        expect(indicator.textContent).toBe('Unapplied changes');
+        expect(apply.classList.toggle).toHaveBeenLastCalledWith('has-unapplied-changes', true);
+        expect(relationshipRows.children[1].textContent).toBe('+3 · Warm');
+
+        inspect(hud, 'b');
+        expect(memoryRows.children).toEqual([]);
+        expect(memoryEmpty.hidden).toBe(false);
+        expect(indicator.textContent).toBe('');
+        inspect(hud, 'a', undefined, relationships, 0, memories);
+        hud.setInspector({ inspection: null, destinationLabel: 'To: —', commandsEnabled: false });
+        expect(memoryRows.children).toEqual([]);
+    });
+
+    it('presents committed World memories through resident switches, reset, older loads and genuine migration', () => {
+        const options = {
+            markers: [
+                { locationId: 'inn', x: 48, y: 32 },
+                { locationId: 'gate', x: 200, y: 32 },
+                { locationId: 'spawn_farmer', x: 48, y: 32, category: 'spawn' },
+                { locationId: 'spawn_merchant', x: 52, y: 32, category: 'spawn' },
+                { locationId: 'spawn_blacksmith', x: 56, y: 32, category: 'spawn' }
+            ],
+            walk: { width: 16, height: 6, tileWidth: 16, tileHeight: 16, blocked: Array<boolean>(96).fill(false) }
+        };
+        const { hud, memoryRows, memoryEmpty } = hudFixture();
+        const render = (world: World, residentId: string) => {
+            const snapshot = world.snapshot();
+            inspect(hud, residentId, world.emotionalState(residentId), [], 0,
+                inspectMemories(world.recentMemories(residentId), snapshot.characters, snapshot.tick));
+            return memoryRows.children.map(row => row.children.map(node => node.textContent));
+        };
+
+        const world = new World(options);
+        world.goTo('farmer', 'inn');
+        world.goTo('merchant', 'inn');
+        const older = world.exportCheckpoint('memory-hud-run');
+        expect(render(world, 'farmer')).toEqual([]);
+        world.advance(30);
+        const farmer = render(world, 'farmer');
+        expect(farmer).toEqual([['Heard from Clara', 'Good to see you.', 'First heard just now · Reply tone Friendly · Rules']]);
+        expect(render(world, 'merchant')).toEqual([]);
+        world.advance(17);
+        expect(render(world, 'merchant')).toEqual([['Heard from Oliver', 'Likewise. Enjoy your day!', 'First heard just now · Reply tone Friendly · Rules']]);
+        expect(render(world, 'blacksmith')).toEqual([]);
+        const current = world.exportCheckpoint('memory-hud-run');
+
+        world.setGreetingMode('external');
+        expect(render(world, 'farmer')[0][1]).toBe(farmer[0][1]);
+        world.reset();
+        expect(render(world, 'farmer')).toEqual([]);
+        expect(render(World.restoreCheckpoint(current, options).world, 'merchant')).toHaveLength(1);
+        expect(render(World.restoreCheckpoint(older, options).world, 'merchant')).toEqual([]);
+
+        const fixtures = import.meta.glob<string>('../simulation/fixtures/{m012,m013}-accepted-reply.json', {
+            query: '?raw', import: 'default', eager: true
+        });
+        for (const fixture of Object.values(fixtures)) {
+            const legacy = World.restoreCheckpoint(fixture, options).world;
+            const [pending] = legacy.replyRequests();
+            expect(render(legacy, pending.targetId)).toEqual([]);
+            expect(memoryEmpty.hidden).toBe(false);
+            legacy.advance(17);
+            const heard = render(legacy, pending.targetId)[0];
+            expect(heard[0]).toBe('Heard from ' + pending.context.actor.name);
+            expect(heard[1]).toBe('Good to see you too.');
+            expect(heard[2]).toMatch(/Reply tone (Neutral|Friendly) · Model$/);
+        }
     });
 });
 

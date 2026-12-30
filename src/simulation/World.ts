@@ -217,6 +217,10 @@ export class World {
         return this.memories.snapshot();
     }
 
+    recentMemories(residentId: string): readonly IndividualMemory[] {
+        return this.memories.recent(residentId, this.clock.tick);
+    }
+
     /** Captures authoritative state as detached JSON data for the supplied village run. */
     exportCheckpoint(runId: string): WorldCheckpoint {
         const checkpoint = decodeWorldCheckpoint({

@@ -44,6 +44,7 @@ export interface IndividualMemory {
 
 export const MEMORY_BASE_IMPORTANCE = Object.freeze({ rules: 2, model: 4 });
 export const MAX_MEMORY_IMPORTANCE = 5;
+const RECENT_MEMORY_VIEW_LIMIT = 3;
 
 function lastObservation(memory: IndividualMemory): MemoryEvidence {
     return memory.latestReinforcement ?? memory.first;
@@ -175,6 +176,16 @@ export class IndividualMemories {
             }
         }
         return Object.freeze(selected);
+    }
+
+    /** The latest live observations for one resident, independent of inference recall. */
+    recent(ownerId: string, tick: number): readonly IndividualMemory[] {
+        this.validateTick(tick);
+        const buckets = this.byOwner.get(ownerId);
+        const rows = buckets ? [...buckets.values()].flat() : [];
+        return Object.freeze(rows.filter(memory => effectiveImportance(memory, tick) > 0)
+            .sort((a, b) => lastObservation(b).eventId - lastObservation(a).eventId)
+            .slice(0, RECENT_MEMORY_VIEW_LIMIT));
     }
 
     /** A detached immutable snapshot of stored rows, including rows awaiting lazy expiry. */

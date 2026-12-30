@@ -4,7 +4,8 @@ import {
     type EmotionalState
 } from '../../shared/emotions';
 import { formatPersonalityList, personalityFor } from '../../shared/personalities';
-import type { RelationshipBand } from '../../shared/decisions';
+import type { RelationshipBand, ReplyTone } from '../../shared/decisions';
+import type { IndividualMemory } from '../../simulation/individualMemories';
 import { relationshipBand } from '../../simulation/relationships';
 import type { CharacterState } from '../../simulation/characters';
 import { logicalLocationId } from '../../simulation/presence';
@@ -23,6 +24,7 @@ import {
     formatTime,
     MINUTES_PER_DAY,
     MINUTES_PER_HOUR,
+    TICKS_PER_MINUTE,
     SECONDS_PER_DAY,
     SECONDS_PER_TICK,
     secondOfDayAtTick
@@ -88,6 +90,40 @@ export function inspectRelationships(
     });
 }
 
+export interface ResidentMemoryView {
+    readonly counterpartName: string;
+    readonly quote: string;
+    readonly firstHeardAge: string;
+    readonly latestHeardAge: string | null;
+    readonly tone: ReplyTone;
+    readonly source: 'Rules' | 'Model';
+}
+
+function memoryAge(ticks: number): string {
+    const minutes = Math.floor(ticks / TICKS_PER_MINUTE);
+    if (minutes < 1) return 'just now';
+    if (minutes < MINUTES_PER_HOUR) return `${minutes} min ago`;
+    if (minutes < MINUTES_PER_DAY) return `${Math.floor(minutes / MINUTES_PER_HOUR)} h ago`;
+    const days = Math.floor(minutes / MINUTES_PER_DAY);
+    return `${days} ${days === 1 ? 'day' : 'days'} ago`;
+}
+
+/** Format the short, live projection returned by World for the selected resident. */
+export function inspectMemories(
+    memories: readonly IndividualMemory[],
+    roster: readonly Pick<CharacterState, 'id' | 'name'>[],
+    tick: number
+): readonly ResidentMemoryView[] {
+    return Object.freeze(memories.map(memory => Object.freeze({
+        counterpartName: roster.find(({ id }) => id === memory.counterpartId)?.name ?? memory.counterpartId,
+        quote: memory.text,
+        firstHeardAge: memoryAge(tick - memory.first.tick),
+        latestHeardAge: memory.latestReinforcement ? memoryAge(tick - memory.latestReinforcement.tick) : null,
+        tone: memory.tone,
+        source: memory.source === 'rules' ? 'Rules' as const : 'Model' as const
+    })));
+}
+
 export interface ResidentInspection {
     readonly residentId: string;
     readonly name: string;
@@ -99,6 +135,7 @@ export interface ResidentInspection {
     readonly personality: ResidentPersonalityView | null;
     readonly emotionalState: ResidentEmotionalView;
     readonly relationships: readonly ResidentRelationshipView[];
+    readonly memories: readonly ResidentMemoryView[];
 }
 
 export interface InspectionPlace {
@@ -196,7 +233,8 @@ export function inspectResident(
     _places: readonly InspectionPlace[],
     awareness: ResidentAwareness = NO_AWARENESS,
     emotionalState: EmotionalState = DEFAULT_EMOTIONAL_STATE,
-    relationships: readonly ResidentRelationshipView[] = []
+    relationships: readonly ResidentRelationshipView[] = [],
+    memories: readonly ResidentMemoryView[] = []
 ): ResidentInspection {
     const schedule = scheduleFor(character.id);
     const minute = minuteOfDayAtTick(tick);
@@ -293,6 +331,7 @@ export function inspectResident(
         cursor: secondOfDayAtTick(tick) / SECONDS_PER_DAY,
         personality,
         relationships,
+        memories,
         emotionalState: {
             mood: emotionalState.mood,
             moodLabel: moodLabel(emotionalState.mood),

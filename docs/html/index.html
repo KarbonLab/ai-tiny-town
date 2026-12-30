@@ -91,7 +91,8 @@
                     <li>Short three-line conversations with speech bubbles and a journal</li>
                     <li>Personality profiles used for dialogue wording</li>
                     <li>Editable moods, intensity, and a short personal opinion</li>
-                    <li>An inspector, activity labels, map overlays, and clock controls</li>
+                    <li>A resident inspector with relationships and recent individual memories (unreleased)</li>
+                    <li>Activity labels, map overlays, and clock controls</li>
                     <li>Three conversation modes: Rules, Simulated, and Ollama</li>
                 </ul>
                 <p>Rules mode is the default and does not need a language model. Simulated mode uses a fixed development line. Ollama mode asks a local decision server for each conversation line. If the model is late, missing, or returns invalid text, the simulation speaks a rules fallback and keeps going.</p>
@@ -171,7 +172,7 @@ OLLAMA_MODEL=qwen2.5:3b</code></pre>
                     </thead>
                     <tbody>
                         <tr><td>Presentation</td><td><code>src/game</code></td><td>Phaser rendering, camera, HUD, and player commands. No game rules.</td></tr>
-                        <tr><td>Simulation</td><td><code>src/simulation</code></td><td>Authoritative clock, residents, navigation, schedules, encounters, conversations, and relationships.</td></tr>
+                        <tr><td>Simulation</td><td><code>src/simulation</code></td><td>Authoritative clock, residents, navigation, schedules, encounters, conversations, relationships, and individual memories.</td></tr>
                         <tr><td>Browser persistence</td><td><code>src/game/persistence</code></td><td>One IndexedDB slot and the Save, Load, and Delete Save workflow.</td></tr>
                         <tr><td>Shared contracts</td><td><code>src/shared</code></td><td>Greeting and reply schema, personalities, and emotional-state validation.</td></tr>
                         <tr><td>Agent layer</td><td><code>src/agent</code></td><td>Provider interface, orchestrator, and host boundary for submitting replies.</td></tr>
@@ -184,7 +185,12 @@ OLLAMA_MODEL=qwen2.5:3b</code></pre>
                 <p>World stores nonzero relationship scores by ordered resident IDs. An absent score is 0. The read-only inspector reads the selected resident's outgoing scores in roster order. Scores range from -10 to +10. The bands are Wary (-10 to -3), Neutral (-2 to +2), and Warm (+3 to +10).</p>
                 <p>The decision bridge accepts a reply with <code>action</code>, <code>text</code>, and one <code>tone</code> label. Each request freezes the speaker's affinity band toward the listener. The model can use this band as context. It may misclassify the words even when the response is structurally valid.</p>
                 <p>World records the committed reply and applies a bounded change from listener to speaker. Friendly adds 1, neutral changes nothing, and unpleasant subtracts 1. Rules replies are friendly and fallback replies are neutral. A separate journal event links any score change to the spoken reply. Greetings and unspoken drafts have no effect.</p>
-                <p>Schema v2 preserves sparse scores, committed tones, and accepted drafts. Restore uses the saved journal counter to prevent duplicate effects and does not replay prior speech. Compatible schema v1 saves migrate to neutral relationships. Legacy drafts keep a neutral effect if they later speak. The original browser slot stays intact until a confirmed Save.</p>
+                <p>Checkpoint schema v3 preserves sparse scores, committed tones and accepted drafts. Restore uses the saved journal counter to prevent duplicate effects and does not replay prior speech. Compatible schema v1 saves migrate to neutral relationships. A v1 draft keeps a neutral effect if it later speaks. Compatible schema v2 saves preserve their scores.</p>
+
+                <h3 id="individual-memories">Individual memories</h3>
+                <p>The listener owns each memory. After committing a Rules or model reply and applying any relationship change, <code>World</code> records the attributed quote with its source, tone, counterpart, conversation, event, turn and tick. Greetings, fallbacks and unspoken drafts cannot create a memory. The quote establishes what was heard. It grants no authority to claims or actions described in the dialogue.</p>
+                <p>A sparse store holds up to 24 records per resident and four per counterpart. Importance starts at 2 for Rules and 4 for model replies and loses one point per elapsed in-game day since the latest hearing. A live exact repeat from the same counterpart with the same source, tone and text reinforces the existing record up to 5. At capacity, the store favors higher effective importance, then newer observation and creation times, with a stable event ID tie-break. Expiry is evaluated on access. The read-only inspector shows up to three recent live memories for the selected resident, with their quote, first and latest hearing age, reply tone and source.</p>
+                <p>At reply opening, World freezes a bounded projection of up to three live memories of the current counterpart. It excludes evidence from the current conversation, which is already in the transcript. Protocol v2 carries only source, tone and text for these rows. The projection is limited to 768 serialized UTF-8 bytes. The prompt treats the earlier quotes as attributed dialogue and prioritizes the current line. Recall uses the existing call and has no direct effect on relationships or emotions. Memory changes add no journal events.</p>
 
                 <h3>Runtime component connections</h3>
                 <div class="diagram" role="img" aria-label="Architecture diagram showing Phaser, World, DecisionOrchestrator, the Node decision server, and Ollama">
@@ -229,9 +235,10 @@ OLLAMA_MODEL=qwen2.5:3b</code></pre>
                 <p><code>World</code> owns positions, facing, activity, destinations, paths, logical presence, standing-slot reservations, encounters, conversations, emotional state, and the event log. <code>TownScene</code> reads frozen snapshots and conversation views. Character sprites may be interpolated between the previous and current simulation positions. That drawing is never written back. Speech bubbles, the inspector, and the journal are presentation. They do not change movement, schedules, or conversation eligibility.</p>
 
                 <h3 id="browser-local-checkpoint">Browser-local checkpoints (unreleased)</h3>
-                <p><strong>Save</strong> captures a detached checkpoint at the current simulation boundary. The versioned payload holds the clock and authoritative village state, including route progress, the retained journal, active conversations and their accepted drafts. Phaser objects, inspector drafts, and uncommitted provider responses stay outside the checkpoint.</p>
+                <p><strong>Save</strong> captures a detached checkpoint at the current simulation boundary. The versioned payload holds the clock and authoritative village state, including route progress, the retained journal, active conversations and their accepted drafts, individual memories and pending reply recall. Phaser objects, inspector drafts, and uncommitted provider responses stay outside the checkpoint.</p>
                 <p>The IndexedDB adapter keeps one slot per browser profile and origin. It compares the slot revision inside each write transaction and reports a conflict if another tab has changed it. <strong>Delete Save</strong> removes the checkpoint without resetting the current village. Reset keeps the slot, and refreshing starts the initial village with the slot available for explicit <strong>Load</strong>.</p>
                 <p>Load validates the schema and village compatibility revision before adopting a separate candidate world. It restores the saved tick, opens paused, and rebinds inference with a fresh runtime generation. Pending requests get new identities and keep their original deadlines. Accepted drafts and historical spoken events retain their original provenance. The restored host waits for <strong>Step</strong> or <strong>Play</strong> before sending new inference work.</p>
+                <p>Schema v3 stores memory evidence and the frozen projection alongside the journal sequence. Load restores the memory processing boundary from that sequence and does not rebuild memories by replaying the journal. Compatible v1 and v2 checkpoints start with empty memories. Loading keeps the original browser slot until a confirmed successful Save.</p>
                 <p>Checkpoint compatibility covers the map, resident roster, schedules, and simulation rules. Browser permissions, quota, and site-data clearing affect the slot. The feature covers manual checkpoints within a browser profile and a bounded journal.</p>
             </section>
 
@@ -376,7 +383,7 @@ OLLAMA_MODEL=qwen2.5:3b</code></pre>
                 </ol>
 
                 <h3>Prompt construction and structured responses</h3>
-                <p>The decision server builds a compact prompt from the validated context, including speaker and target personality and emotional state. A greeting must return <code>{ "action": "greet", "text": "..." }</code>. A reply must return <code>{ "action": "reply", "text": "..." }</code>. Spoken text is at most 60 characters on one line. The server parses the model text with <code>parseGreetingReply</code> or <code>parseConversationReply</code>. Markdown fences, extra fields, the wrong action, and overlong lines are discarded. Nothing in the model text is executed.</p>
+                <p>The decision server builds a compact prompt from the validated context, including speaker and target personality and emotional state. A greeting must return <code>{ "action": "greet", "text": "..." }</code>. A reply must return <code>{ "action": "reply", "text": "...", "tone": "neutral" }</code> with a valid tone label. Spoken text is at most 60 characters on one line. The server parses the model text with <code>parseGreetingReply</code> or <code>parseConversationReply</code>. Markdown fences, extra fields, the wrong action, and overlong lines are discarded. Nothing in the model text is executed.</p>
 
                 <h3>Validation and deterministic fallbacks</h3>
                 <p>The orchestrator parses the reply again. The simulation checks session, request identity, speakers, place, deadline, and live eligibility again. A greeting proposal is spoken immediately when accepted. A reply proposal is stored as a draft. A missing, late, busy, or invalid proposal uses the same rules lines. A rejected proposal changes nothing.</p>
@@ -449,7 +456,7 @@ OLLAMA_MODEL=qwen2.5:3b</code></pre>
 
                 <h3>Decision protocol compatibility</h3>
                 <p><code>GET /api/health</code> reports <code>protocolVersion</code> separately from Ollama reachability. The browser permits Ollama requests only after a matching health response with Ollama reachable. A missing version identifies a legacy server. A different version identifies an incompatible bridge. The HUD distinguishes either from an unavailable Ollama, unreachable server, or malformed health response. Health polling permits recovery after a restart.</p>
-                <p>The Windows full launcher checks the same protocol before reusing a server and gives restart instructions for a mismatch. The version lives in <code>src/shared/decisions.ts</code> and is independent of the package version, checkpoint schema, simulation rules, and model. Bump it when a request or response contract changes incompatibly. Review the version when adding new inference context, including individual memories. Restart the decision server from the current checkout after such changes. Qualify the running server through the Vite proxy as part of contract verification.</p>
+                <p>The Windows full launcher checks the same protocol before reusing a server and gives restart instructions for a mismatch. The version lives in <code>src/shared/decisions.ts</code> and is independent of the package version, checkpoint schema, simulation rules, and model. Bump it when a request or response contract changes incompatibly. Version 2 requires a <code>memories</code> array on reply context, including when empty. Greeting requests keep their existing shape. Restart the decision server from the current checkout after such changes. Qualify the running server through the Vite proxy as part of contract verification.</p>
 
                 <h3>Successful inference</h3>
                 <p>A warm Ollama greeting that returns valid JSON before the deadline is accepted at a tick boundary and spoken immediately. Later replies that arrive before T+17 are stored as drafts and spoken at the due tick. The next request then uses the actual spoken transcript, including any earlier fallback. The journal identifies Ollama as the source and shows the committed tone for replies that record one.</p>
@@ -550,20 +557,23 @@ npm run build</code></pre>
                     <li>Conversation text is capped at 60 characters.</li>
                     <li>Live model conversations are reliable mainly at 1x.</li>
                     <li>A production static build cannot call the decision server.</li>
+                    <li>A valid tone label can misread the words. Correct recall delivery does not guarantee that the model uses the quote naturally.</li>
+                    <li>Combined field-valid requests can exceed the 8,192-byte transport limit. This also occurred with protocol v1.</li>
+                    <li>The bounded store was qualified with 100 synthetic residents. Full simulation performance at that size remains unqualified.</li>
                     <li>The seeded random generator mentioned in the architecture notes is not implemented.</li>
                 </ul>
 
                 <h3>Not implemented</h3>
                 <p>These are absent from the current code:</p>
                 <ul>
-                    <li>Persistent agent memory</li>
+                    <li>Belief extraction and long-term conversational reasoning</li>
                     <li>LLM movement or schedule decisions</li>
                     <li>A backend simulation server or SQLite persistence</li>
                     <li>A recorded decision replay log</li>
                 </ul>
 
                 <h3>Future direction</h3>
-                <p>The public roadmap is in <a href="pages/roadmap.html">docs/ROADMAP.md</a>. The v0.1.1 prerelease adds speaker, occupational, and one-shot emotional animations. The unreleased browser-local persistence and relationship features are intended for v0.2.0 alongside compact individual memories. Needs and motivations, the village economy, and player influence follow. More activity animations and recorded replay remain planned. A public playable web prototype is deferred.</p>
+                <p>The public roadmap is in <a href="pages/roadmap.html">docs/ROADMAP.md</a>. The v0.1.1 prerelease adds speaker, occupational, and one-shot emotional animations. The development build includes browser-local persistence, directed relationships and individual memories intended for v0.2.0. Needs and motivations, the village economy, and player influence follow. More activity animations and recorded replay remain planned. A public playable web prototype is deferred.</p>
             </section>
 
             <section id="credits">

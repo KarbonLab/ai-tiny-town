@@ -282,12 +282,14 @@ canvas {
 }
 
 #inspector-emotion,
-#inspector-relationships {
+#inspector-relationships,
+#inspector-memories {
     margin: 0 0 10px;
 }
 
 #inspector-emotion h3,
-#inspector-relationships h3 {
+#inspector-relationships h3,
+#inspector-memories h3 {
     margin: 0 0 6px;
     font-size: 14px;
     font-weight: normal;
@@ -295,7 +297,8 @@ canvas {
 }
 
 #inspector-relationship-perspective,
-#inspector-relationship-empty {
+#inspector-relationship-empty,
+#inspector-memory-empty {
     margin: 0 0 6px;
     font-size: 12px;
     color: #c8b98a;
@@ -330,6 +333,39 @@ canvas {
 
 #inspector-relationship-rows [data-band="wary"] {
     color: #e3b7a1;
+}
+
+#inspector-memory-rows {
+    display: grid;
+    gap: 6px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+#inspector-memory-rows li {
+    min-width: 0;
+    border-left: 2px solid #5e4f3c;
+    padding-left: 8px;
+    overflow-wrap: anywhere;
+}
+
+#inspector-memory-rows p,
+#inspector-memory-rows q,
+#inspector-memory-rows small {
+    display: block;
+    margin: 0;
+}
+
+#inspector-memory-rows q {
+    color: #f4ead6;
+    font-size: 13px;
+}
+
+#inspector-memory-rows p,
+#inspector-memory-rows small {
+    color: #c8b98a;
+    font-size: 12px;
 }
 
 #emotion-current {

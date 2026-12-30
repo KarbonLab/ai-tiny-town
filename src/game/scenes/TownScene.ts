@@ -574,7 +574,10 @@ export class TownScene extends Scene {
         });
         const world = this.world;
         this.hud.setInspector({
-            inspection: this.characters?.currentInspection((from, to) => world.relationshipScore(from, to)) ?? null,
+            inspection: this.characters?.currentInspection(
+                (from, to) => world.relationshipScore(from, to),
+                id => world.recentMemories(id)
+            ) ?? null,
             destinationLabel: this.characters?.destinationLabel() ?? 'To: —',
             commandsEnabled: snapshot.mode === 'manual' && this.characters?.selection !== null
         });

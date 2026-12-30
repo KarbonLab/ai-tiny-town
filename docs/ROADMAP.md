@@ -26,14 +26,17 @@ The browser-local persistence foundation adds one save slot per origin and
 browser profile. Save, Load, and Delete Save are explicit actions. Loading
 restores a compatible checkpoint paused. Reset and refresh keep the saved slot
 available for a later explicit load. Directed relationships evolve from spoken
-replies and can be viewed in the resident inspector. A future v0.2.0 release
-is intended to include persistence, relationships, and compact individual
-memories.
+replies and can be viewed in the resident inspector.
+
+Individual memories preserve short attributed quotes from eligible replies a
+resident heard. The inspector shows recent live quotes and Ollama replies can
+use bounded recall of the current counterpart. Memories persist in checkpoint
+schema v3. Compatible v1 and v2 saves start with empty memories. Persistence,
+relationships and individual memories are included in the development build
+intended for v0.2.0.
 
 ## Planned
 
-Compact individual memories build on the persistence and relationship systems.
-- Compact individual memories.
 - Emotional influence between residents.
 - Needs and motivations.
 - Autonomous decisions.
