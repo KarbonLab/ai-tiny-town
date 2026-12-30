@@ -17,7 +17,7 @@ import {
     type EncounterResident,
     type EncounterSettings
 } from './encounters';
-import { EventHistory, type RouteCancelReason, type SimulationEvent, type SimulationEventInput } from './events';
+import { DEFAULT_EVENT_HISTORY_LIMIT, EventHistory, type RouteCancelReason, type SimulationEvent, type SimulationEventInput } from './events';
 import { advanceMovement, facingFor } from './navigation/movement';
 import { findPath, type WorldPoint } from './navigation/pathfinding';
 import type { PixelRect } from './navigation/footprints';
@@ -75,6 +75,12 @@ import {
 } from '../shared/emotions';
 import { personalitySnapshotFor, type PersonalitySnapshot } from '../shared/personalities';
 import { elapsedSecondsAtTick, formatTime, SimulationClock, type SimulationTime } from './SimulationClock';
+import {
+    CHECKPOINT_FORMAT, CHECKPOINT_VERSION, decodeWorldCheckpoint, requireCheckpoint,
+    type CheckpointWorld, type WorldCheckpoint
+} from './checkpointSchema';
+import { validateWorldCheckpoint } from './validateWorldCheckpoint';
+import { villageCompatibilityRevision } from './villageRevision';
 
 /** Manual, Demo, and Schedule are mutually exclusive. Enabling one automatic mode clears the other. */
 export const CONTROL_MODES = ['manual', 'demo', 'schedule'] as const;
@@ -133,12 +139,13 @@ export interface WorldSnapshot extends SimulationTime {
  * and wall-clock dependencies so it can run headless or on a backend.
  */
 export class World {
-    private readonly clock = new SimulationClock();
+    private clock = new SimulationClock();
     private readonly markers: readonly SpawnMarker[];
     private readonly walk: WalkMap | undefined;
     private readonly collision: readonly PixelRect[];
     private readonly slotsByLocation: ReadonlyMap<string, readonly StandingSlot[]>;
     private readonly schedules: readonly DailySchedule[];
+    private readonly eventHistoryLimit: number;
     private readonly routeTrace: { plans: number } | undefined;
     private characters: CharacterState[];
     private readonly initialCharacters: readonly CharacterState[];
@@ -173,7 +180,8 @@ export class World {
         );
         this.schedules = options?.schedules ?? INITIAL_SCHEDULES;
         this.routeTrace = options?.routeTrace;
-        this.history = new EventHistory(options?.eventHistoryLimit);
+        this.eventHistoryLimit = options?.eventHistoryLimit ?? DEFAULT_EVENT_HISTORY_LIMIT;
+        this.history = new EventHistory(this.eventHistoryLimit);
         this.encounterRules = encounterSettings({
             enterRadius: options?.encounterEnterRadius,
             exitRadius: options?.encounterExitRadius,
@@ -187,6 +195,108 @@ export class World {
         this.initialCharacters = placed.map((character) => freezeCharacter(copyCharacter(character)));
         this.characters = this.initialCharacters.map((character) => copyCharacter(character));
         this.restoreEmotionalDefaults();
+    }
+
+    /** Captures authoritative state as detached JSON data for the supplied village run. */
+    exportCheckpoint(runId: string): WorldCheckpoint {
+        return decodeWorldCheckpoint({
+            format: CHECKPOINT_FORMAT,
+            schemaVersion: CHECKPOINT_VERSION,
+            villageRevision: this.compatibilityRevision(),
+            runId,
+            world: {
+                tick: this.clock.tick,
+                mode: this.mode,
+                greetingMode: this.greetingsMode,
+                decisionSession: this.sessionId,
+                residents: this.characters.map(checkpointResident),
+                emotions: [...this.emotionalByResident].map(([residentId, state]) => ({ residentId, state })),
+                contacts: this.contacts,
+                consumedEncounterIds: [...this.consumedConversationEncounters],
+                conversations: [...this.conversationsById.values()],
+                greetingRequests: [...this.greetingCases.values()].map((item) => item.request),
+                replies: [...this.replyCases.values()],
+                retiredRequests: this.retiredOrder.map((requestId) => ({ requestId, ...this.retiredRequests.get(requestId)! })),
+                nextEncounterId: this.nextEncounterId,
+                nextConversationId: this.nextConversationId,
+                nextReplySerial: this.nextReplySerial,
+                journal: { events: this.history.snapshot(), nextEventId: this.history.sequence }
+            }
+        });
+    }
+
+    /**
+     * Constructs a headless candidate. The saved decision generation is kept
+     * for exact offline continuation. A live host must rebind before using it.
+     */
+    static restoreCheckpoint(input: unknown, options?: WorldOptions): { world: World; runId: string } {
+        const checkpoint = decodeWorldCheckpoint(input);
+        const candidate = new World(options);
+        requireCheckpoint(checkpoint.villageRevision === candidate.compatibilityRevision(),
+            '$.villageRevision', 'save is incompatible with this village configuration or simulation rules');
+        validateWorldCheckpoint(checkpoint.world, {
+            residents: candidate.initialCharacters,
+            markers: candidate.markers,
+            walk: candidate.walk,
+            collision: candidate.collision,
+            slots: candidate.slotsByLocation,
+            schedules: candidate.schedules,
+            eventHistoryLimit: candidate.eventHistoryLimit,
+            encounterConfirmTicks: candidate.encounterRules.confirmTicks,
+            greetingDeadlineTicks: candidate.greetingDeadlineTicks
+        });
+        candidate.installCheckpoint(checkpoint.world);
+        return { world: candidate, runId: checkpoint.runId };
+    }
+
+    private compatibilityRevision(): string {
+        return villageCompatibilityRevision({
+            markers: this.markers,
+            walk: this.walk ?? null,
+            collision: this.collision,
+            roster: this.initialCharacters,
+            personalities: this.initialCharacters.map(({ id }) => personalitySnapshotFor(id)),
+            schedules: this.schedules,
+            demoRoutes: DEMO_ROUTES,
+            encounterRules: this.encounterRules,
+            greetingDeadlineTicks: this.greetingDeadlineTicks,
+            eventHistoryLimit: this.eventHistoryLimit
+        });
+    }
+
+    private installCheckpoint(state: CheckpointWorld): void {
+        this.clock = new SimulationClock(state.tick);
+        this.mode = state.mode;
+        this.greetingsMode = state.greetingMode;
+        this.sessionId = state.decisionSession;
+        this.characters = state.residents.map((resident, index) => ({ ...this.initialCharacters[index], ...resident }));
+        for (const { residentId, state: emotionalState } of state.emotions) {
+            this.emotionalByResident.set(residentId, copyEmotionalState(emotionalState));
+        }
+        this.contacts = state.contacts;
+        for (const id of state.consumedEncounterIds) {
+            this.consumedConversationEncounters.add(id);
+        }
+        for (const conversation of state.conversations) {
+            this.conversationsById.set(conversation.conversationId, conversation);
+            for (const residentId of conversation.participantIds) {
+                this.reservedByResident.set(residentId, conversation.conversationId);
+            }
+        }
+        for (const request of state.greetingRequests) {
+            this.greetingCases.set(request.requestId, { request });
+        }
+        for (const reply of state.replies) {
+            this.replyCases.set(reply.request.requestId, reply);
+        }
+        for (const { requestId, sessionId, reason } of state.retiredRequests) {
+            this.retiredOrder.push(requestId);
+            this.retiredRequests.set(requestId, { sessionId, reason });
+        }
+        this.nextEncounterId = state.nextEncounterId;
+        this.nextConversationId = state.nextConversationId;
+        this.nextReplySerial = state.nextReplySerial;
+        this.history.restoreCheckpoint(state.journal.events, state.journal.nextEventId);
     }
 
     /**
@@ -1962,6 +2072,11 @@ function copyCharacter(source: CharacterState): CharacterState {
         ...source,
         path: source.path.map((point) => ({ x: point.x, y: point.y }))
     };
+}
+
+function checkpointResident(character: CharacterState) {
+    const { name, occupation, homeId, workplaceId, spawnId, artwork, ...state } = character;
+    return state;
 }
 
 interface GreetingCase {
