@@ -1,4 +1,5 @@
 import {
+    MAX_DECISION_SESSION_ID,
     parseConversationReply,
     parseGreetingReply,
     type GreetingContext,
@@ -195,7 +196,7 @@ export function validateDecisionRequest(raw: unknown): { ok: true; request: Deci
     const actorId = token(raw.actorId, 40);
     const targetId = token(raw.targetId, 40);
     const locationId = token(raw.locationId, 40);
-    const sessionId = integer(raw.sessionId, 1, 1_000_000_000);
+    const sessionId = integer(raw.sessionId, 1, MAX_DECISION_SESSION_ID);
     const encounterId = integer(raw.encounterId, 1, 1_000_000_000);
     const openingTick = integer(raw.openingTick, 0, 1_000_000_000);
     const deadlineTick = integer(raw.deadlineTick, 0, 1_000_000_000);
@@ -241,7 +242,7 @@ function validateReplyRequest(raw: Record<string, unknown>): { ok: true; request
     const actorId = token(raw.actorId, 40);
     const targetId = token(raw.targetId, 40);
     const locationId = token(raw.locationId, 40);
-    const sessionId = integer(raw.sessionId, 1, 1_000_000_000);
+    const sessionId = integer(raw.sessionId, 1, MAX_DECISION_SESSION_ID);
     const conversationId = integer(raw.conversationId, 1, 1_000_000_000);
     const encounterId = integer(raw.encounterId, 1, 1_000_000_000);
     const turn = raw.turn === 2 || raw.turn === 3 ? raw.turn : null;

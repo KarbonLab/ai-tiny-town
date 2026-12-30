@@ -44,6 +44,12 @@ function samePoint(a: WorldPoint, b: WorldPoint): boolean {
     return a.x === b.x && a.y === b.y;
 }
 
+function historicalSession(requestId: string, currentSession: number, path: string): number {
+    const session = Number(requestId.split(':')[1]);
+    check(Number.isSafeInteger(session) && session >= 1 && session <= currentSession, path, 'invalid decision generation');
+    return session;
+}
+
 /** Movement uses fractional steps. Allow the rounding from repeated steps along a segment. */
 function pointOnSegment(position: WorldPoint, start: WorldPoint, end: WorldPoint): boolean {
     const length = Math.hypot(end.x - start.x, end.y - start.y);
@@ -258,7 +264,9 @@ function validateConversations(state: CheckpointWorld, village: Village, refs: R
         const last = transcript[transcript.length - 1];
         check(conversation.greetingTick === (transcript[0]?.spokenTick ?? null), `${path}.greetingTick`, 'does not match spoken greeting');
         if (conversation.requestId !== null) {
-            check(conversation.requestId === externalGreetingRequestId(state.decisionSession, encounterId),
+            const generation = phase === 'awaiting_greeting' ? state.decisionSession
+                : historicalSession(conversation.requestId, state.decisionSession, `${path}.requestId`);
+            check(conversation.requestId === externalGreetingRequestId(generation, encounterId),
                 `${path}.requestId`, 'invalid greeting request ID');
         }
         if (transcript[0]) {
@@ -274,7 +282,7 @@ function validateConversations(state: CheckpointWorld, village: Village, refs: R
             case 'between_turns':
                 check(last && transcript.length < 3 && conversation.completionTick === null
                     && conversation.nextDueTick === nextTurnTick(last.spokenTick) && conversation.nextDueTick > state.tick
-                    && ((conversation.replyRequestId !== null) === (!conversation.usesRulesReplies && state.greetingMode === 'external')),
+                    && (!conversation.usesRulesReplies || conversation.replyRequestId === null),
                 path, 'invalid between-turn phase');
                 break;
             case 'closing':
@@ -292,9 +300,9 @@ function validateRequests(state: CheckpointWorld, village: Village, refs: Refere
     const replySerials = new Set<number>();
     const checkRequest = (request: Request, conversation: Conversation, path: string) => {
         unique(live, request.requestId, `${path}.requestId`);
-        check(request.sessionId === state.decisionSession && request.encounterId === conversation.encounterId
+        check(request.encounterId === conversation.encounterId
             && request.locationId === conversation.locationId && request.openingTick <= state.tick && request.deadlineTick > state.tick,
-        path, 'inconsistent request session, encounter, location or deadline');
+        path, 'inconsistent request encounter, location or deadline');
         validateRequestContext(request, conversation, refs, path);
     };
     const byEncounter = new Map([...conversations.values()].map((conversation) => [conversation.encounterId, conversation]));
@@ -302,7 +310,8 @@ function validateRequests(state: CheckpointWorld, village: Village, refs: Refere
         const path = `world.greetingRequests[${index}]`;
         const conversation = byEncounter.get(request.encounterId);
         check(conversation?.phase === 'awaiting_greeting' && request.requestId === conversation.requestId
-            && request.openingTick === conversation.openingTick && request.deadlineTick === request.openingTick + village.greetingDeadlineTicks,
+            && request.sessionId === state.decisionSession && request.openingTick === conversation.openingTick
+            && request.deadlineTick === request.openingTick + village.greetingDeadlineTicks,
         path, 'greeting does not match the awaiting conversation');
         checkRequest(request, conversation, path);
     }
@@ -314,9 +323,11 @@ function validateRequests(state: CheckpointWorld, village: Village, refs: Refere
             && request.openingTick >= conversation.transcript[conversation.transcript.length - 1].spokenTick
             && request.earliestSpeechTick === conversation.nextDueTick && request.deadlineTick === conversation.nextDueTick,
         path, 'reply does not match the active conversation turn');
+        check(draft === null ? request.sessionId === state.decisionSession : request.sessionId <= state.decisionSession,
+            `${path}.request.sessionId`, 'invalid decision generation for this reply');
         const serial = Number(request.requestId.split(':')[4]);
         check(Number.isSafeInteger(serial) && serial > 0 && serial < state.nextReplySerial
-            && request.requestId === replyRequestId(state.decisionSession, request.conversationId, request.turn, serial),
+            && request.requestId === replyRequestId(request.sessionId, request.conversationId, request.turn, serial),
         `${path}.request.requestId`, 'invalid reply ID or serial');
         unique(replySerials, serial, `${path}.request.requestId`);
         checkRequest(request, conversation, `${path}.request`);
@@ -370,7 +381,7 @@ function validateSpokenEvent(event: SpeechEvent, state: CheckpointWorld, refs: R
     const idPath = `${path}.requestId`;
     if (event.turn === 1) {
         const expected = event.source === 'rules' ? greetingRequestId(event.encounterId)
-            : externalGreetingRequestId(state.decisionSession, event.encounterId);
+            : externalGreetingRequestId(historicalSession(event.requestId, state.decisionSession, idPath), event.encounterId);
         check(event.requestId === expected, idPath, 'invalid spoken greeting request ID');
         return;
     }
@@ -378,13 +389,14 @@ function validateSpokenEvent(event: SpeechEvent, state: CheckpointWorld, refs: R
         check(event.requestId === `rules-reply:${event.conversationId}:${event.turn}`, idPath, 'invalid rules reply ID');
         return;
     }
-    const missed = `reply:${state.decisionSession}:${event.conversationId}:${event.turn}:missed`;
+    const generation = historicalSession(event.requestId, state.decisionSession, idPath);
+    const missed = `reply:${generation}:${event.conversationId}:${event.turn}:missed`;
     if (event.source === 'fallback' && event.requestId === missed) {
         return;
     }
     const serial = Number(event.requestId.split(':')[4]);
     check(Number.isSafeInteger(serial) && serial > 0 && serial < state.nextReplySerial
-        && event.requestId === replyRequestId(state.decisionSession, event.conversationId, event.turn, serial),
+        && event.requestId === replyRequestId(generation, event.conversationId, event.turn, serial),
     idPath, 'invalid spoken reply request ID or serial');
 }
 

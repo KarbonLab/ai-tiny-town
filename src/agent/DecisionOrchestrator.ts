@@ -100,6 +100,8 @@ export class DecisionOrchestrator {
     private readonly tracked = new Set<string>();
     private history: DecisionOutcome[] = [];
     private lastNotedEventId = 0;
+    private awaitingRestoreAdvance = false;
+    private disposed = false;
 
     constructor(world: GreetingDecisionWorld, options?: DecisionOrchestratorOptions) {
         this.world = world;
@@ -114,8 +116,40 @@ export class DecisionOrchestrator {
         }
     }
 
+    /** Prepares an inert binding. Changing provider through the normal controls can reopen turns. */
+    prepareRestoredBinding(world: GreetingDecisionWorld & {
+        rebindDecisionSession(abandonedSession: number, providerMode: GreetingMode): void;
+    }): DecisionOrchestrator {
+        if (this.disposed) {
+            throw new Error('Cannot restore from a disposed decision host.');
+        }
+        const binding = new DecisionOrchestrator(world, { now: this.now, diagnosticLimit: this.diagnosticLimit });
+        binding.provider = this.provider;
+        binding.awaitingRestoreAdvance = true;
+        const events = world.events();
+        binding.lastNotedEventId = events[events.length - 1]?.id ?? 0;
+        world.rebindDecisionSession(this.world.greetingSession(), binding.provider === null ? 'deterministic' : 'external');
+        return binding;
+    }
+
+    /** Called by explicit Step and Resume. The ordinary paused frame never opens this gate. */
+    releaseRestorePause(): boolean {
+        const released = this.awaitingRestoreAdvance;
+        this.awaitingRestoreAdvance = false;
+        return released;
+    }
+
+    /** Permanently detaches this host and drops every uncommitted provider result. */
+    dispose(): void {
+        this.disposed = true;
+        this.reset();
+    }
+
     /** Future opportunities use the rules. In-flight work from a provider is cancelled. */
     useRules(): void {
+        if (this.disposed) {
+            return;
+        }
         if (this.provider === null && this.flights.size === 0 && this.buffer.length === 0) {
             this.world.setGreetingMode('deterministic');
             return;
@@ -132,6 +166,9 @@ export class DecisionOrchestrator {
      * Selecting the same provider again leaves the current request alone.
      */
     useProvider(provider: DecisionProvider): void {
+        if (this.disposed) {
+            return;
+        }
         if (this.provider === provider) {
             this.world.setGreetingMode('external');
             return;
@@ -152,6 +189,9 @@ export class DecisionOrchestrator {
      * Call this only at a simulation boundary. Provider callbacks must not call it.
      */
     applyBuffered(): void {
+        if (this.disposed || this.awaitingRestoreAdvance) {
+            return;
+        }
         const queued = this.buffer;
         this.buffer = [];
         for (const item of queued) {
@@ -164,6 +204,9 @@ export class DecisionOrchestrator {
      * This does not submit a proposal.
      */
     reconcile(): void {
+        if (this.disposed || this.awaitingRestoreAdvance) {
+            return;
+        }
         const pending = this.pendingById();
         for (const request of pending.values()) {
             this.tracked.add(request.requestId);
@@ -185,7 +228,8 @@ export class DecisionOrchestrator {
         if (this.provider === null || this.flights.size > 0) {
             return;
         }
-        const next = this.world.decisionRequests().find((request) => !this.started.has(request.requestId));
+        const drafts = new Set(this.world.acceptedReplyDrafts().map(({ requestId }) => requestId));
+        const next = this.world.decisionRequests().find((request) => !this.started.has(request.requestId) && !drafts.has(request.requestId));
         if (next) {
             this.begin(next);
         }
@@ -194,6 +238,7 @@ export class DecisionOrchestrator {
     /** Drops provider work and diagnostics. The selected provider and greeting mode stay as they are. */
     reset(): void {
         this.epoch += 1;
+        this.awaitingRestoreAdvance = false;
         this.stopOutstanding(false);
         this.started.clear();
         this.closed.clear();
@@ -364,7 +409,7 @@ export class DecisionOrchestrator {
         if (this.flights.get(flight.requestId) === flight) {
             this.flights.delete(flight.requestId);
         }
-        if (flight.epoch !== this.epoch || flight.sessionId !== this.world.greetingSession() || flight.controller.signal.aborted) {
+        if (this.disposed || flight.epoch !== this.epoch || flight.sessionId !== this.world.greetingSession() || flight.controller.signal.aborted) {
             return;
         }
         const latency = this.now() - flight.startedAt;

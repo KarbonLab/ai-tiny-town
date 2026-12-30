@@ -78,7 +78,6 @@ export class DomHud {
     private providerKey = '';
     private noticeKey = '';
     private inspectorKey = '';
-    private journalKey = '';
     private flagsKey = '';
     private emotionalDraft: EmotionalDraft | null = null;
     private readonly onClick: (event: MouseEvent) => void;
@@ -232,12 +231,7 @@ export class DomHud {
         }
     }
 
-    setJournal(lines: readonly string[], sequence: number): void {
-        const key = `${sequence}|${lines.length}`;
-        if (key === this.journalKey) {
-            return;
-        }
-        this.journalKey = key;
+    setJournal(lines: readonly string[]): void {
         const list = document.getElementById('journal-list');
         if (!list) {
             return;
