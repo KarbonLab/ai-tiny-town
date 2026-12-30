@@ -29,7 +29,7 @@
             <article class="document">
 <h1 id="ai-tiny-town">AI Tiny Town</h1>
 <p>AI Tiny Town is an experimental, Tamagotchi-inspired village simulation. A small pixel-art town runs on its own: residents follow daily routines, walk between places, meet, and talk. Language models can suggest what they say. The simulation still decides what actually happens.</p>
-<p>This repository contains the <strong>v0.1.1 release candidate, Bringing the Village to Life</strong>, from <a href="https://karbonlab.dev">KarbonLab</a>. The current published release is <strong>v0.1.0 Experimental Preview</strong>.</p>
+<p><strong>v0.2.0 — Memories &amp; Relationships</strong> is an experimental prerelease from <a href="https://karbonlab.dev">KarbonLab</a>. It adds browser-local saves and lets residents build directed relationships and remember earlier replies. See <a href="https://github.com/KarbonLab/ai-tiny-town/releases">GitHub Releases</a> for published versions.</p>
 <p>Official website: <a href="https://karbonlab.dev">https://karbonlab.dev</a></p>
 <h2 id="quick-demo">Quick Demo</h2>
 <ol>
@@ -85,9 +85,9 @@
 <li>Brief Happy and Angry expressions for all three residents</li>
 <li>Personality profiles used for dialogue wording</li>
 <li>Editable moods, intensity, and a short personal opinion</li>
-<li>Directed relationships that change through conversation (unreleased)</li>
-<li>Individual memories of spoken replies, with read-only inspection and Ollama recall (unreleased)</li>
-<li>A single browser-local village save slot (unreleased)</li>
+<li>Directed relationships that change through conversation, with read-only inspection</li>
+<li>Individual memories of spoken replies, with read-only inspection and Ollama recall</li>
+<li>A single browser-local village save slot with explicit Save, Load, and Delete Save controls</li>
 <li>An inspector, activity labels, map overlays, and clock controls</li>
 <li>Three conversation modes: <strong>Rules</strong>, <strong>Simulated</strong>, and <strong>Ollama</strong></li>
 </ul>
@@ -228,8 +228,8 @@ OLLAMA_MODEL=qwen2.5:3b
 </tr>
 </tbody></table>
 <p>The first full start needs <code>npm ci</code> to have been run already.</p>
-<p>The full launcher checks the decision protocol before reusing a running
-server. An outdated server must be restarted from the current checkout.
+<p>The full launcher checks for decision protocol v2 before reusing a running
+server. After upgrading, restart an older decision server from the updated checkout.
 If the public launcher owns it, use <strong>stop-ai-town.bat</strong> and then
 <strong>start-ai-town.bat</strong>. If you started the decision server manually,
 stop that server in its terminal and rerun <code>npm run decisions</code>.
@@ -383,8 +383,15 @@ would be exceeded.</p>
 the current counterpart. The game selects and freezes them when the reply
 request opens, alongside the current transcript. This uses the existing
 per-turn inference call. Recall has no direct relationship or emotional
-effect. See the <a href="../index.html#individual-memories">architecture guide</a>.</p>
+effect. Reply deadlines are unchanged. See the <a href="../index.html#individual-memories">architecture guide</a>.</p>
 <p>Map editing is described in <a href="tiled.html"><code>docs/TILED.md</code></a>. After changing <code>maps/village.tmx</code>, export with <code>npm run map:export</code>. That command needs Tiled installed.</p>
+<h2 id="known-limitations">Known limitations</h2>
+<ul>
+<li>Ollama can misclassify tone or misattribute a speaker. Semantic recall remains experimental. Remembered dialogue records what was heard, and its claims remain unverified.</li>
+<li>Combined request fields can exceed the 8,192-byte transport limit even when each field is valid.</li>
+<li>The memory store was tested with 100 synthetic residents. Full-village performance at that size remains unmeasured.</li>
+<li>The game runs locally. A hosted playable web release remains deferred.</li>
+</ul>
 <h2 id="checks">Checks</h2>
 <pre><code class="language-bash">npm run validate:repository
 npm run typecheck
@@ -430,7 +437,7 @@ Stop the leftover AI Tiny Town process, or the other program using that port. Th
 The decision server uses Node&#39;s TypeScript stripping. Use Node.js 24.</p>
 <p><strong>The map looks empty or the scene shows a map error.</strong>
 Confirm <code>public/assets/maps/village.json</code> exists. If you edited the <code>.tmx</code> file, run <code>npm run map:export</code>.</p>
-<h2 id="known-limitations">Known limitations</h2>
+<h2 id="known-limitations-1">Known limitations</h2>
 <ul>
 <li>Experimental preview. Expect rough edges.</li>
 <li>Three residents, one village, and one save slot per browser profile and origin.</li>

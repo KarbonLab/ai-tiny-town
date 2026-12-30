@@ -2,20 +2,22 @@
 
 All notable public changes to AI Tiny Town are recorded here.
 
-## Unreleased
+## v0.2.0 — Memories & Relationships (prerelease)
 
 - Residents retain attributed quotes from eligible Rules and model replies they
   heard. The read-only Memories inspector shows up to three recent live entries
   with in-game age, source and recorded tone. Exact repeats reinforce a record
-  and importance decays in simulation time. Greetings and fallback replies are
+  and importance decays in simulation time. Storage is capped at 24 records per
+  resident and four per counterpart. Greetings and fallback replies are
   excluded.
 - Decision protocol v2 carries up to three frozen counterpart memories in an
-  existing Ollama reply request. Greetings and inference call counts stay the
-  same. Restart an older decision server after updating.
+  existing Ollama reply request. Greetings, inference call counts, and reply
+  deadlines stay the same. Restart an older decision server after updating.
 - The browser and Windows launcher now check the decision protocol version.
   The HUD distinguishes an outdated server from an unreachable server or
   Ollama outage. Incompatible requests use the existing fallback until a
-  compatible bridge is available.
+  compatible bridge with reachable Ollama is available. Health polling then
+  restores Ollama requests automatically.
 
 - Added directed relationships and a read-only section in the resident
   inspector with signed scores and Wary, Neutral, or Warm bands.
@@ -25,7 +27,8 @@ All notable public changes to AI Tiny Town are recorded here.
 - Checkpoint schema v3 preserves individual memory records, pending recall,
   relationship scores and accepted reply tones. Compatible v1 and v2 saves
   start with empty memories. V1 also starts with neutral relationships. The
-  original slot is kept until a confirmed Save.
+  original slot is kept until Save successfully writes the upgraded format
+  after explicit confirmation.
 - The journal shows committed reply sources and recorded tones. Relationship
   entries show the listener-to-speaker direction, scores, and signed change.
 
@@ -38,7 +41,13 @@ All notable public changes to AI Tiny Town are recorded here.
 - The emotional inspector marks unapplied changes and highlights Apply.
   Save captures the resident's applied emotional state.
 
-## v0.1.1 — Bringing the Village to Life (release candidate)
+Ollama tone and speaker attribution can be imperfect, and semantic recall is
+experimental. Claims in remembered dialogue are unverified. Combined field-valid
+requests can exceed the existing 8,192-byte transport limit. The bounded memory
+store was tested with 100 synthetic residents. Full-village performance at that
+size remains unmeasured.
+
+## v0.1.1 — Bringing the Village to Life (prerelease)
 
 - The current speaker animates during visible lines in Rules, Simulated, and
   Ollama conversations, with idle fallback for up-facing speakers.

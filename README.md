@@ -2,7 +2,7 @@
 
 AI Tiny Town is an experimental, Tamagotchi-inspired village simulation. A small pixel-art town runs on its own: residents follow daily routines, walk between places, meet, and talk. Language models can suggest what they say. The simulation still decides what actually happens.
 
-This repository contains the **v0.1.1 release candidate, Bringing the Village to Life**, from [KarbonLab](https://karbonlab.dev). The current published release is **v0.1.0 Experimental Preview**.
+**v0.2.0 — Memories & Relationships** is an experimental prerelease from [KarbonLab](https://karbonlab.dev). It adds browser-local saves and lets residents build directed relationships and remember earlier replies. See [GitHub Releases](https://github.com/KarbonLab/ai-tiny-town/releases) for published versions.
 
 Official website: [https://karbonlab.dev](https://karbonlab.dev)
 
@@ -43,9 +43,9 @@ Currently implemented:
 - Brief Happy and Angry expressions for all three residents
 - Personality profiles used for dialogue wording
 - Editable moods, intensity, and a short personal opinion
-- Directed relationships that change through conversation (unreleased)
-- Individual memories of spoken replies, with read-only inspection and Ollama recall (unreleased)
-- A single browser-local village save slot (unreleased)
+- Directed relationships that change through conversation, with read-only inspection
+- Individual memories of spoken replies, with read-only inspection and Ollama recall
+- A single browser-local village save slot with explicit Save, Load, and Delete Save controls
 - An inspector, activity labels, map overlays, and clock controls
 - Three conversation modes: **Rules**, **Simulated**, and **Ollama**
 
@@ -174,8 +174,8 @@ From the repository root:
 
 The first full start needs `npm ci` to have been run already.
 
-The full launcher checks the decision protocol before reusing a running
-server. An outdated server must be restarted from the current checkout.
+The full launcher checks for decision protocol v2 before reusing a running
+server. After upgrading, restart an older decision server from the updated checkout.
 If the public launcher owns it, use **stop-ai-town.bat** and then
 **start-ai-town.bat**. If you started the decision server manually,
 stop that server in its terminal and rerun `npm run decisions`.
@@ -308,9 +308,16 @@ Decision protocol v2 gives an Ollama reply up to three relevant memories of
 the current counterpart. The game selects and freezes them when the reply
 request opens, alongside the current transcript. This uses the existing
 per-turn inference call. Recall has no direct relationship or emotional
-effect. See the [architecture guide](docs/html/index.html#individual-memories).
+effect. Reply deadlines are unchanged. See the [architecture guide](docs/html/index.html#individual-memories).
 
 Map editing is described in [`docs/TILED.md`](docs/TILED.md). After changing `maps/village.tmx`, export with `npm run map:export`. That command needs Tiled installed.
+
+## Known limitations
+
+- Ollama can misclassify tone or misattribute a speaker. Semantic recall remains experimental. Remembered dialogue records what was heard, and its claims remain unverified.
+- Combined request fields can exceed the 8,192-byte transport limit even when each field is valid.
+- The memory store was tested with 100 synthetic residents. Full-village performance at that size remains unmeasured.
+- The game runs locally. A hosted playable web release remains deferred.
 
 ## Checks
 

@@ -1,7 +1,7 @@
 {
   "name": "ai-tiny-town",
   "description": "A small top-down pixel-art village simulation with autonomous, LLM-assisted NPCs.",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "license": "MIT",
   "repository": {
     "type": "git",
