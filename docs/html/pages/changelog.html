@@ -29,22 +29,24 @@
             <article class="document">
 <h1 id="changelog">Changelog</h1>
 <p>All notable public changes to AI Tiny Town are recorded here.</p>
-<h2 id="unreleased">Unreleased</h2>
+<h2 id="v020--memories--relationships-prerelease">v0.2.0 — Memories &amp; Relationships (prerelease)</h2>
 <ul>
 <li><p>Residents retain attributed quotes from eligible Rules and model replies they
 heard. The read-only Memories inspector shows up to three recent live entries
 with in-game age, source and recorded tone. Exact repeats reinforce a record
-and importance decays in simulation time. Greetings and fallback replies are
+and importance decays in simulation time. Storage is capped at 24 records per
+resident and four per counterpart. Greetings and fallback replies are
 excluded.</p>
 </li>
 <li><p>Decision protocol v2 carries up to three frozen counterpart memories in an
-existing Ollama reply request. Greetings and inference call counts stay the
-same. Restart an older decision server after updating.</p>
+existing Ollama reply request. Greetings, inference call counts, and reply
+deadlines stay the same. Restart an older decision server after updating.</p>
 </li>
 <li><p>The browser and Windows launcher now check the decision protocol version.
 The HUD distinguishes an outdated server from an unreachable server or
 Ollama outage. Incompatible requests use the existing fallback until a
-compatible bridge is available.</p>
+compatible bridge with reachable Ollama is available. Health polling then
+restores Ollama requests automatically.</p>
 </li>
 <li><p>Added directed relationships and a read-only section in the resident
 inspector with signed scores and Wary, Neutral, or Warm bands.</p>
@@ -56,7 +58,8 @@ replies include a validated tone label alongside the text.</p>
 <li><p>Checkpoint schema v3 preserves individual memory records, pending recall,
 relationship scores and accepted reply tones. Compatible v1 and v2 saves
 start with empty memories. V1 also starts with neutral relationships. The
-original slot is kept until a confirmed Save.</p>
+original slot is kept until Save successfully writes the upgraded format
+after explicit confirmation.</p>
 </li>
 <li><p>The journal shows committed reply sources and recorded tones. Relationship
 entries show the listener-to-speaker direction, scores, and signed change.</p>
@@ -73,7 +76,12 @@ saved slot while starting the initial village.</p>
 Save captures the resident&#39;s applied emotional state.</p>
 </li>
 </ul>
-<h2 id="v011--bringing-the-village-to-life-release-candidate">v0.1.1 — Bringing the Village to Life (release candidate)</h2>
+<p>Ollama tone and speaker attribution can be imperfect, and semantic recall is
+experimental. Claims in remembered dialogue are unverified. Combined field-valid
+requests can exceed the existing 8,192-byte transport limit. The bounded memory
+store was tested with 100 synthetic residents. Full-village performance at that
+size remains unmeasured.</p>
+<h2 id="v011--bringing-the-village-to-life-prerelease">v0.1.1 — Bringing the Village to Life (prerelease)</h2>
 <ul>
 <li><p>The current speaker animates during visible lines in Rules, Simulated, and
 Ollama conversations, with idle fallback for up-facing speakers.</p>

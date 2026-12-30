@@ -11,7 +11,7 @@
     <div class="layout">
         <aside class="sidebar">
             <p class="brand">AI Tiny Town</p>
-            <p class="brand-sub">Architecture and developer guide for v0.1.1 Bringing the Village to Life</p>
+            <p class="brand-sub">Architecture and developer guide for v0.2.0 Memories &amp; Relationships</p>
             <p class="nav-label">Contents</p>
             <nav aria-label="Documentation sections">
                 <ol>
@@ -50,7 +50,7 @@
             <header class="hero">
                 <h1>AI Tiny Town architecture guide</h1>
                 <p class="lede">A small, deterministic village simulation. Residents follow daily routines, walk, meet, and talk. A language model may suggest spoken lines. The simulation still decides what actually happens.</p>
-                <p>This guide explains the v0.1.1 release candidate’s simulation, rendering, and decision bridge.</p>
+                <p>This guide explains the simulation, rendering, browser-local saves, and decision bridge in the v0.2.0 prerelease.</p>
             </header>
 
             <section id="quick-demo">
@@ -91,7 +91,7 @@
                     <li>Short three-line conversations with speech bubbles and a journal</li>
                     <li>Personality profiles used for dialogue wording</li>
                     <li>Editable moods, intensity, and a short personal opinion</li>
-                    <li>A resident inspector with relationships and recent individual memories (unreleased)</li>
+                    <li>Read-only relationship and memory sections in the resident inspector</li>
                     <li>Activity labels, map overlays, and clock controls</li>
                     <li>Three conversation modes: Rules, Simulated, and Ollama</li>
                 </ul>
@@ -190,7 +190,7 @@ OLLAMA_MODEL=qwen2.5:3b</code></pre>
                 <h3 id="individual-memories">Individual memories</h3>
                 <p>The listener owns each memory. After committing a Rules or model reply and applying any relationship change, <code>World</code> records the attributed quote with its source, tone, counterpart, conversation, event, turn and tick. Greetings, fallbacks and unspoken drafts cannot create a memory. The quote establishes what was heard. It grants no authority to claims or actions described in the dialogue.</p>
                 <p>A sparse store holds up to 24 records per resident and four per counterpart. Importance starts at 2 for Rules and 4 for model replies and loses one point per elapsed in-game day since the latest hearing. A live exact repeat from the same counterpart with the same source, tone and text reinforces the existing record up to 5. At capacity, the store favors higher effective importance, then newer observation and creation times, with a stable event ID tie-break. Expiry is evaluated on access. The read-only inspector shows up to three recent live memories for the selected resident, with their quote, first and latest hearing age, reply tone and source.</p>
-                <p>At reply opening, World freezes a bounded projection of up to three live memories of the current counterpart. It excludes evidence from the current conversation, which is already in the transcript. Protocol v2 carries only source, tone and text for these rows. The projection is limited to 768 serialized UTF-8 bytes. The prompt treats the earlier quotes as attributed dialogue and prioritizes the current line. Recall uses the existing call and has no direct effect on relationships or emotions. Memory changes add no journal events.</p>
+                <p>At reply opening, World freezes a bounded projection of up to three live memories of the current counterpart. It excludes evidence from the current conversation, which is already in the transcript. Protocol v2 carries only source, tone and text for these rows. The projection is limited to 768 serialized UTF-8 bytes. The prompt treats the earlier quotes as attributed dialogue and prioritizes the current line. Recall uses the existing call and deadlines. It has no direct effect on relationships or emotions. Memory changes add no journal events.</p>
 
                 <h3>Runtime component connections</h3>
                 <div class="diagram" role="img" aria-label="Architecture diagram showing Phaser, World, DecisionOrchestrator, the Node decision server, and Ollama">
@@ -234,11 +234,11 @@ OLLAMA_MODEL=qwen2.5:3b</code></pre>
                 <h3>Authoritative state versus visual presentation</h3>
                 <p><code>World</code> owns positions, facing, activity, destinations, paths, logical presence, standing-slot reservations, encounters, conversations, emotional state, and the event log. <code>TownScene</code> reads frozen snapshots and conversation views. Character sprites may be interpolated between the previous and current simulation positions. That drawing is never written back. Speech bubbles, the inspector, and the journal are presentation. They do not change movement, schedules, or conversation eligibility.</p>
 
-                <h3 id="browser-local-checkpoint">Browser-local checkpoints (unreleased)</h3>
+                <h3 id="browser-local-checkpoint">Browser-local checkpoints</h3>
                 <p><strong>Save</strong> captures a detached checkpoint at the current simulation boundary. The versioned payload holds the clock and authoritative village state, including route progress, the retained journal, active conversations and their accepted drafts, individual memories and pending reply recall. Phaser objects, inspector drafts, and uncommitted provider responses stay outside the checkpoint.</p>
                 <p>The IndexedDB adapter keeps one slot per browser profile and origin. It compares the slot revision inside each write transaction and reports a conflict if another tab has changed it. <strong>Delete Save</strong> removes the checkpoint without resetting the current village. Reset keeps the slot, and refreshing starts the initial village with the slot available for explicit <strong>Load</strong>.</p>
                 <p>Load validates the schema and village compatibility revision before adopting a separate candidate world. It restores the saved tick, opens paused, and rebinds inference with a fresh runtime generation. Pending requests get new identities and keep their original deadlines. Accepted drafts and historical spoken events retain their original provenance. The restored host waits for <strong>Step</strong> or <strong>Play</strong> before sending new inference work.</p>
-                <p>Schema v3 stores memory evidence and the frozen projection alongside the journal sequence. Load restores the memory processing boundary from that sequence and does not rebuild memories by replaying the journal. Compatible v1 and v2 checkpoints start with empty memories. Loading keeps the original browser slot until a confirmed successful Save.</p>
+                <p>Schema v3 stores memory evidence and the frozen projection alongside the journal sequence. Load restores the memory processing boundary from that sequence and does not rebuild memories by replaying the journal. Compatible v1 and v2 checkpoints start with empty memories. Loading keeps the original browser slot until a successful Save with explicit upgrade confirmation.</p>
                 <p>Checkpoint compatibility covers the map, resident roster, schedules, and simulation rules. Browser permissions, quota, and site-data clearing affect the slot. The feature covers manual checkpoints within a browser profile and a bounded journal.</p>
             </section>
 
@@ -557,7 +557,7 @@ npm run build</code></pre>
                     <li>Conversation text is capped at 60 characters.</li>
                     <li>Live model conversations are reliable mainly at 1x.</li>
                     <li>A production static build cannot call the decision server.</li>
-                    <li>A valid tone label can misread the words. Correct recall delivery does not guarantee that the model uses the quote naturally.</li>
+                    <li>Ollama can misclassify tone or misattribute a speaker. Semantic recall remains experimental, and claims in remembered dialogue are unverified.</li>
                     <li>Combined field-valid requests can exceed the 8,192-byte transport limit. This also occurred with protocol v1.</li>
                     <li>The bounded store was qualified with 100 synthetic residents. Full simulation performance at that size remains unqualified.</li>
                     <li>The seeded random generator mentioned in the architecture notes is not implemented.</li>
@@ -573,7 +573,7 @@ npm run build</code></pre>
                 </ul>
 
                 <h3>Future direction</h3>
-                <p>The public roadmap is in <a href="pages/roadmap.html">docs/ROADMAP.md</a>. The v0.1.1 prerelease adds speaker, occupational, and one-shot emotional animations. The development build includes browser-local persistence, directed relationships and individual memories intended for v0.2.0. Needs and motivations, the village economy, and player influence follow. More activity animations and recorded replay remain planned. A public playable web prototype is deferred.</p>
+                <p>The public roadmap is in <a href="pages/roadmap.html">docs/ROADMAP.md</a>. The v0.2.0 prerelease adds browser-local saves, directed relationships, and individual memories. Needs and motivations, the village economy, and player influence follow. More activity animations and recorded replay remain planned. A public playable web prototype is deferred.</p>
             </section>
 
             <section id="credits">
