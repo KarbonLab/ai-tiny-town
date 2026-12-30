@@ -447,6 +447,10 @@ OLLAMA_MODEL=qwen2.5:3b</code></pre>
                     </svg>
                 </div>
 
+                <h3>Decision protocol compatibility</h3>
+                <p><code>GET /api/health</code> reports <code>protocolVersion</code> separately from Ollama reachability. The browser permits Ollama requests only after a matching health response with Ollama reachable. A missing version identifies a legacy server. A different version identifies an incompatible bridge. The HUD distinguishes either from an unavailable Ollama, unreachable server, or malformed health response. Health polling permits recovery after a restart.</p>
+                <p>The Windows full launcher checks the same protocol before reusing a server and gives restart instructions for a mismatch. The version lives in <code>src/shared/decisions.ts</code> and is independent of the package version, checkpoint schema, simulation rules, and model. Bump it when a request or response contract changes incompatibly. Review the version when adding new inference context, including individual memories. Restart the decision server from the current checkout after such changes. Qualify the running server through the Vite proxy as part of contract verification.</p>
+
                 <h3>Successful inference</h3>
                 <p>A warm Ollama greeting that returns valid JSON before the deadline is accepted at a tick boundary and spoken immediately. Later replies that arrive before T+17 are stored as drafts and spoken at the due tick. The next request then uses the actual spoken transcript, including any earlier fallback. The journal identifies Ollama as the source and shows the committed tone for replies that record one.</p>
 

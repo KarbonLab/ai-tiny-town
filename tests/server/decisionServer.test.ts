@@ -1,3 +1,4 @@
+import { DECISION_PROTOCOL_VERSION } from '../../src/shared/decisions';
 import { describe, expect, it } from 'vitest';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
@@ -448,6 +449,7 @@ describe('decision server', () => {
         expect(payload(health.res)).toEqual({
             ok: true,
             providerId: 'ollama',
+            protocolVersion: DECISION_PROTOCOL_VERSION,
             model: 'qwen2.5:3b',
             ollamaBaseUrl: 'http://127.0.0.1:11435/ignored',
             ollama: 'reachable'

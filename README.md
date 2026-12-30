@@ -52,7 +52,7 @@ Oliver sows, Arthur hammers at a decorative anvil, and Clara offers goods. These
 
 The current speaker animates while their line is visible. Talk and emotional clips cover down, left, and right. When facing up, the resident keeps their facing and uses idle when eligible for the unsupported pose. Positive Happy and Angry moods can trigger one gesture per continuous mood. Finishing a gesture leaves the mood in place.
 
-Rules mode is the default and does not need a language model. The page still polls `/api/health` so the HUD can show whether the decision server is available. Simulated mode uses a fixed development line. Ollama mode asks a local decision server for each conversation line. If the model is late, missing, or returns invalid text, the simulation speaks a rules fallback and keeps going.
+Rules mode is the default and does not need a language model. The page polls `/api/health` to check decision protocol compatibility and Ollama availability. Simulated mode uses a fixed development line. Ollama mode asks a local decision server for each conversation line. If the model is late, missing, or returns invalid text, the simulation speaks a rules fallback and keeps going.
 
 Not implemented, and not part of this preview:
 
@@ -173,6 +173,13 @@ From the repository root:
 | `stop-ai-town.bat` | Stops only the processes the public launchers started. It does not stop Ollama or unrelated Node or SSH processes. If a recorded process cannot be verified, shutdown is reported as incomplete and that record is kept. |
 
 The first full start needs `npm ci` to have been run already.
+
+The full launcher checks the decision protocol before reusing a running
+server. An outdated server must be restarted from the current checkout.
+If the public launcher owns it, use **stop-ai-town.bat** and then
+**start-ai-town.bat**. If you started the decision server manually,
+stop that server in its terminal and rerun `npm run decisions`.
+The Rules-only launcher can still start the game without the bridge.
 
 ### Manual start on Windows, macOS, or Linux
 
@@ -306,10 +313,23 @@ npm run hooks:install
 The installer does not replace an existing unrelated hook and does not change
 global Git configuration. Pushing remains a separate explicit step.
 
-Tests run in Node.js and do not need Phaser, a browser, or Ollama. See
+Tests run in Node.js and do not need Phaser, a browser, or Ollama. The launcher
+regression test uses Windows PowerShell and is skipped on non-Windows runners. See
 [`CONTRIBUTING.md`](CONTRIBUTING.md) for the full contributor check list.
 
 ## Troubleshooting
+
+### Decision server status
+
+- **Ollama ready** means the server reports the expected decision protocol and Ollama is reachable.
+- **Ollama unavailable** means the protocol matches but Ollama is unreachable.
+- **Decision server outdated — restart required.** means the protocol is missing or different. Restart the decision server from the current checkout after updating code that changes the contracts.
+- **Decision server unreachable** means the health request failed. Check that the server is running and that the development proxy can reach it.
+- **Decision server health invalid** means the bridge returned a malformed health payload.
+
+The game keeps simulating and uses its existing deterministic fallback while
+Ollama requests are blocked. The next successful health poll restores Ollama
+requests automatically once the server and model are available.
 
 **The page opens, but nobody uses a model.**
 Rules mode is the default. Click **Ollama** after the decision server is running.

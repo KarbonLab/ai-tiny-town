@@ -1,4 +1,5 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { DECISION_PROTOCOL_VERSION } from '../src/shared/decisions.ts';
 import {
     DEFAULT_DECISION_TIMEOUT_MS,
     MAX_DECISION_BODY_BYTES,
@@ -83,6 +84,7 @@ export function createDecisionHandler(options: DecisionHandlerOptions): Decision
             writeJson(res, 200, {
                 ok: true,
                 providerId: 'ollama',
+                protocolVersion: DECISION_PROTOCOL_VERSION,
                 model: options.config.model,
                 ollamaBaseUrl: options.config.baseUrl,
                 ollama

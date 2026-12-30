@@ -1,3 +1,4 @@
+import { DECISION_PROTOCOL_VERSION } from '../shared/decisions';
 import {
     OLLAMA_PROVIDER_ID,
     type DecisionProvider,
@@ -10,6 +11,31 @@ import {
 const MODEL_NAME = /^[A-Za-z0-9][A-Za-z0-9._:+-]{0,79}$/;
 const FAILURE_REASON = /^[a-z][a-z_ ]{0,40}$/;
 const RESPONSE_CHARS = 8192;
+
+export type DecisionHealthStatus =
+    'checking' | 'ready' | 'ollama-unavailable' | 'incompatible' | 'legacy' | 'unreachable' | 'invalid';
+
+export type DecisionHealth =
+    | { readonly status: 'ready' | 'ollama-unavailable'; readonly model: string }
+    | { readonly status: Exclude<DecisionHealthStatus, 'ready' | 'ollama-unavailable'> };
+
+export function readDecisionHealth(body: unknown): DecisionHealth {
+    if (!isRecord(body) || body.ok !== true || body.providerId !== OLLAMA_PROVIDER_ID
+        || typeof body.model !== 'string' || !MODEL_NAME.test(body.model)
+        || (body.ollama !== 'reachable' && body.ollama !== 'unreachable')) {
+        return { status: 'invalid' };
+    }
+    if (!Object.prototype.hasOwnProperty.call(body, 'protocolVersion')) {
+        return { status: 'legacy' };
+    }
+    if (typeof body.protocolVersion !== 'number' || !Number.isSafeInteger(body.protocolVersion) || body.protocolVersion < 1) {
+        return { status: 'invalid' };
+    }
+    if (body.protocolVersion !== DECISION_PROTOCOL_VERSION) {
+        return { status: 'incompatible' };
+    }
+    return { status: body.ollama === 'reachable' ? 'ready' : 'ollama-unavailable', model: body.model };
+}
 
 export interface HttpGreetingProviderOptions {
     /** Application path. An absolute URL is rejected so the page cannot be pointed at Ollama. */
@@ -25,6 +51,7 @@ export interface HttpGreetingProviderOptions {
 export class HttpGreetingProvider implements DecisionProvider {
     readonly id = OLLAMA_PROVIDER_ID;
     private reportedModel: string | null = null;
+    private healthStatus: DecisionHealthStatus = 'checking';
     private readonly endpoint: string;
     private readonly fetchImpl: typeof fetch;
 
@@ -42,7 +69,12 @@ export class HttpGreetingProvider implements DecisionProvider {
         return this.reportedModel;
     }
 
-    /** Remembers the model name from `/api/health` so the next flight can name it before the reply returns. */
+    noteHealth(health: DecisionHealth): void {
+        this.healthStatus = health.status;
+        this.noteModel('model' in health ? health.model : null);
+    }
+
+    /** Holds the model name so a flight can name it before the reply returns. */
     noteModel(model: string | null): void {
         if (model === null) {
             this.reportedModel = null;
@@ -58,6 +90,10 @@ export class HttpGreetingProvider implements DecisionProvider {
     }
 
     async requestDecision(request: ProviderDecisionRequest, signal: AbortSignal): Promise<ProviderDecisionResult> {
+        if (this.healthStatus !== 'ready') {
+            return failure(this.healthStatus === 'legacy' || this.healthStatus === 'incompatible'
+                ? 'decision protocol incompatible' : this.healthStatus.replace(/-/g, ' '));
+        }
         try {
             const response = await this.fetchImpl(this.endpoint, {
                 method: 'POST',

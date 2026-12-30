@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { OLLAMA_PROVIDER_ID } from '../../src/agent/DecisionProvider';
-import { HttpGreetingProvider } from '../../src/agent/HttpGreetingProvider';
+import { HttpGreetingProvider, readDecisionHealth } from '../../src/agent/HttpGreetingProvider';
 import type { ProviderGreetingRequest } from '../../src/agent/DecisionProvider';
+import { DECISION_PROTOCOL_VERSION } from '../../src/shared/decisions';
+import { formatProviderStatus } from '../../src/game/hud/DomHud';
 import { DEFAULT_EMOTIONAL_STATE } from '../../src/shared/emotions';
 import { personalitySnapshotFor } from '../../src/shared/personalities';
 
@@ -51,6 +53,12 @@ function json(body: unknown, status = 200): Response {
     });
 }
 
+
+function readyProvider(options?: ConstructorParameters<typeof HttpGreetingProvider>[0]): HttpGreetingProvider {
+    const provider = new HttpGreetingProvider(options);
+    provider.noteHealth({ status: 'ready', model: 'health-model' });
+    return provider;
+}
 describe('HTTP greeting provider', () => {
     it('calls only the local decisions path and keeps the Ollama address out of the client', async () => {
         for (const [path, source] of Object.entries(sources)) {
@@ -58,7 +66,7 @@ describe('HTTP greeting provider', () => {
         }
         const calls: Array<{ url: string; body: string; signal: AbortSignal }> = [];
         const signal = new AbortController().signal;
-        const provider = new HttpGreetingProvider({
+        const provider = readyProvider({
             fetchImpl: async (input, init) => {
                 calls.push({ url: String(input), body: String(init?.body), signal: init?.signal as AbortSignal });
                 const posted = JSON.parse(String(init?.body)) as { requestId: string };
@@ -72,7 +80,7 @@ describe('HTTP greeting provider', () => {
             }
         });
         expect(provider.id).toBe(OLLAMA_PROVIDER_ID);
-        expect(provider.model).toBeNull();
+        expect(provider.model).toBe('health-model');
         provider.noteModel('qwen2.5:3b');
         expect(provider.model).toBe('qwen2.5:3b');
         provider.noteModel('not a model');
@@ -89,8 +97,8 @@ describe('HTTP greeting provider', () => {
         expect(calls[0].url).toBe('/api/decisions');
         expect(calls[0].signal).toBe(signal);
         expect(calls[0].body).not.toContain('11435');
-        expect(() => new HttpGreetingProvider({ endpoint: 'http://127.0.0.1:11435/api/chat' })).toThrow(/local application path/);
-        expect(() => new HttpGreetingProvider({ endpoint: '//127.0.0.1/api/decisions' })).toThrow(/local application path/);
+        expect(() => readyProvider({ endpoint: 'http://127.0.0.1:11435/api/chat' })).toThrow(/local application path/);
+        expect(() => readyProvider({ endpoint: '//127.0.0.1/api/decisions' })).toThrow(/local application path/);
     });
 
     it('calls the page fetch as a function so the browser does not reject an unbound fetch', async () => {
@@ -107,7 +115,7 @@ describe('HTTP greeting provider', () => {
             });
         }) as typeof fetch;
         try {
-            const result = await new HttpGreetingProvider().requestGreeting(request(), new AbortController().signal);
+            const result = await readyProvider().requestGreeting(request(), new AbortController().signal);
             expect(called).toBe(true);
             expect(result).toEqual({
                 status: 'success',
@@ -121,7 +129,7 @@ describe('HTTP greeting provider', () => {
 
     it('checks the request identity and returns structured failures', async () => {
         const greeting = request();
-        const mismatch = new HttpGreetingProvider({
+        const mismatch = readyProvider({
             fetchImpl: async () => json({
                 ok: true,
                 requestId: 'greeting:other',
@@ -135,7 +143,7 @@ describe('HTTP greeting provider', () => {
             reason: 'request mismatch'
         });
 
-        const wrongProvider = new HttpGreetingProvider({
+        const wrongProvider = readyProvider({
             fetchImpl: async () => json({
                 ok: true,
                 requestId: greeting.requestId,
@@ -149,7 +157,7 @@ describe('HTTP greeting provider', () => {
             reason: 'provider mismatch'
         });
 
-        const untouched = new HttpGreetingProvider({
+        const untouched = readyProvider({
             fetchImpl: async () => json({
                 ok: true,
                 requestId: greeting.requestId,
@@ -165,13 +173,13 @@ describe('HTTP greeting provider', () => {
         });
 
         for (const reason of ['busy', 'timeout', 'upstream', 'invalid', 'oversized']) {
-            const provider = new HttpGreetingProvider({
+            const provider = readyProvider({
                 fetchImpl: async () => json({ ok: false, reason, requestId: greeting.requestId }, reason === 'timeout' ? 504 : 503)
             });
             expect(await provider.requestGreeting(greeting, new AbortController().signal)).toEqual({ status: 'failure', reason });
         }
 
-        const offline = new HttpGreetingProvider({
+        const offline = readyProvider({
             fetchImpl: async () => {
                 throw new Error('Failed to fetch');
             }
@@ -181,7 +189,7 @@ describe('HTTP greeting provider', () => {
             reason: 'connection failure'
         });
 
-        const garbage = new HttpGreetingProvider({
+        const garbage = readyProvider({
             fetchImpl: async () => new Response('nope', { status: 200 })
         });
         expect(await garbage.requestGreeting(greeting, new AbortController().signal)).toEqual({
@@ -189,7 +197,7 @@ describe('HTTP greeting provider', () => {
             reason: 'invalid response'
         });
 
-        const oversized = new HttpGreetingProvider({
+        const oversized = readyProvider({
             fetchImpl: async () => new Response('x'.repeat(8193), { status: 200 })
         });
         expect(await oversized.requestGreeting(greeting, new AbortController().signal)).toEqual({
@@ -198,7 +206,7 @@ describe('HTTP greeting provider', () => {
         });
 
         const controller = new AbortController();
-        const cancelled = new HttpGreetingProvider({
+        const cancelled = readyProvider({
             fetchImpl: async (_input, init) => {
                 expect(init?.signal).toBe(controller.signal);
                 controller.abort();
@@ -209,5 +217,61 @@ describe('HTTP greeting provider', () => {
             status: 'failure',
             reason: 'cancelled'
         });
+    });
+});
+
+describe('decision protocol health', () => {
+    const legacy = { ok: true, providerId: 'ollama', model: 'test-model', ollama: 'reachable' };
+    const current = { ...legacy, protocolVersion: DECISION_PROTOCOL_VERSION };
+
+    it.each([
+        [current, 'ready'],
+        [{ ...current, ollama: 'unreachable' }, 'ollama-unavailable'],
+        [{ ...current, protocolVersion: DECISION_PROTOCOL_VERSION + 1 }, 'incompatible'],
+        [legacy, 'legacy'],
+        [{ ...current, protocolVersion: String(DECISION_PROTOCOL_VERSION) }, 'invalid'],
+        [{ ...current, protocolVersion: null }, 'invalid'],
+        [{ ...current, ollama: 'unknown' }, 'invalid'],
+        [null, 'invalid']
+    ] as const)('classifies health %j as %s', (body, status) => {
+        expect(readDecisionHealth(body).status).toBe(status);
+    });
+
+    it('suppresses incompatible and unavailable network requests and recovers on matching health', async () => {
+        const greeting = request();
+        let count = 0;
+        const provider = new HttpGreetingProvider({ fetchImpl: async () => {
+            count++;
+            return json({ ...legacy, requestId: greeting.requestId, reply: { action: 'greet', text: 'Hello!' } });
+        } });
+        const signal = new AbortController().signal;
+        expect((await provider.requestGreeting(greeting, signal)).status).toBe('failure');
+        for (const status of ['legacy', 'incompatible', 'invalid', 'unreachable'] as const) {
+            provider.noteHealth({ status });
+            expect((await provider.requestGreeting(greeting, signal)).status).toBe('failure');
+        }
+        provider.noteHealth(readDecisionHealth({ ...current, ollama: 'unreachable' }));
+        expect((await provider.requestGreeting(greeting, signal)).status).toBe('failure');
+        expect(count).toBe(0);
+        provider.noteHealth(readDecisionHealth(current));
+        expect((await provider.requestGreeting(greeting, signal)).status).toBe('success');
+        expect(count).toBe(1);
+    });
+
+    it.each([
+        ['legacy', 'Decision server outdated'],
+        ['incompatible', 'Decision server outdated'],
+        ['unreachable', 'decision server unreachable'],
+        ['ollama-unavailable', 'Ollama unavailable'],
+        ['invalid', 'health invalid'],
+        ['ready', 'Ollama ready']
+    ] as const)('preserves diagnostics with the %s HUD status', (status, label) => {
+        const diagnostics = {
+            providerId: OLLAMA_PROVIDER_ID, providerLabel: 'Ollama', pending: 1, inFlight: 0,
+            buffered: 0, drafts: 0, last: null, history: []
+        };
+        const line = formatProviderStatus(diagnostics, status);
+        expect(line).toContain(label);
+        expect(line).toContain('pending 1');
     });
 });
