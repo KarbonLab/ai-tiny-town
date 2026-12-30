@@ -1,3 +1,4 @@
+import { relationshipBand } from './relationships';
 import { parseEmotionalEdit } from '../shared/emotions';
 import { personalitySnapshotFor } from '../shared/personalities';
 import type { CharacterState, SpawnMarker } from './characters';
@@ -250,6 +251,7 @@ function validateConversations(state: CheckpointWorld, village: Village, refs: R
         conversations.set(conversationId, conversation);
 
         for (const [lineIndex, line] of transcript.entries()) {
+            check(validSpokenTone(line.turn, line.source, line.tone), `${path}.transcript[${lineIndex}].tone`, 'invalid spoken tone');
             const target = refs.roster.get(line.listenerId);
             const rulesText = line.turn === 1
                 ? greetingText(target?.name ?? line.listenerId, timeAtTick(line.spokenTick).hour)
@@ -364,6 +366,11 @@ function validateRequests(state: CheckpointWorld, village: Village, refs: Refere
     }
 }
 
+function validSpokenTone(turn: number, source: SpeechEvent['source'], tone: string | null): boolean {
+    return turn === 1 ? tone === null : tone === null || source === 'model'
+        || tone === (source === 'rules' ? 'friendly' : 'neutral');
+}
+
 type SpeechEvent = Extract<SimulationEvent, { type: 'greeting_spoken' | 'conversation_reply_spoken' }>;
 
 function validateSpokenEvent(event: SpeechEvent, state: CheckpointWorld, refs: References, path: string): void {
@@ -377,6 +384,9 @@ function validateSpokenEvent(event: SpeechEvent, state: CheckpointWorld, refs: R
             : conversationReplyText(event.turn);
         check(event.text === rulesText && event.providerId === RULES_GREETING_PROVIDER && event.model === null,
             path, 'invalid recorded rules or fallback line');
+    }
+    if (event.type === 'conversation_reply_spoken') {
+        check(validSpokenTone(event.turn, event.source, event.tone), path, 'invalid recorded reply tone');
     }
     const idPath = `${path}.requestId`;
     if (event.turn === 1) {
@@ -484,7 +494,8 @@ function validateJournal(state: CheckpointWorld, limit: number, refs: References
             const conversation = active.get(event.conversationId);
             if (conversation) {
                 const line = conversation.transcript[event.turn - 1];
-                check(line && conversation.encounterId === event.encounterId && conversation.locationId === event.locationId
+                check(line && line.tone === (event.type === 'conversation_reply_spoken' ? event.tone : null)
+                    && conversation.encounterId === event.encounterId && conversation.locationId === event.locationId
                     && line.speakerId === event.actorId && line.listenerId === event.targetId && line.text === event.text
                     && line.source === event.source && line.spokenTick === event.appliedTick,
                 path, 'recorded speech disagrees with the active transcript');
@@ -509,9 +520,6 @@ function validateJournal(state: CheckpointWorld, limit: number, refs: References
 }
 
 function validateRelationships(state: CheckpointWorld, refs: References): void {
-    if (!('relationships' in state)) {
-        return;
-    }
     const key = (fromId: string, toId: string) => JSON.stringify([fromId, toId]);
     const order = new Map([...refs.roster.keys()].map((id, index) => [id, index]));
     const scores = new Map<string, number>();
@@ -531,19 +539,31 @@ function validateRelationships(state: CheckpointWorld, refs: References): void {
 
     // Verify the score chain backwards from the saved snapshot. Any prefix
     // evicted from the journal is already reflected in the snapshot.
+    for (const request of [...state.greetingRequests, ...state.replies.map(entry => entry.request)]) {
+        const score = scores.get(key(request.actorId, request.targetId)) ?? 0;
+        check(request.context.actorAffinity === relationshipBand(score), 'world.relationships', 'request affinity disagrees with the directed score');
+    }
     const { events, nextEventId } = state.journal;
     for (let index = events.length - 1; index >= 0; index -= 1) {
         const event = events[index];
+        if (event.type === 'conversation_reply_spoken' && (event.tone === 'friendly' || event.tone === 'unpleasant')) {
+            const before = scores.get(key(event.targetId, event.actorId)) ?? 0;
+            const bound = event.tone === 'friendly' ? 10 : -10;
+            const next = events[index + 1];
+            const recorded = next?.type === 'relationship_changed' && next.spokenEventId === event.id;
+            check(recorded === (before !== bound), 'world.journal', 'spoken tone disagrees with recorded relationship effect');
+        }
         if (event.type !== 'relationship_changed') {
             continue;
         }
         const path = 'world.journal.events[' + index + ']';
         const spoken = events[index - 1];
         check(event.spokenEventId === event.id - 1 && event.spokenEventId > 0
-            && event.fromId !== event.toId && event.score === event.previousScore + 1,
+            && event.fromId !== event.toId && Math.abs(event.score - event.previousScore) === 1,
         path, 'invalid relationship change or speech reference');
         if (spoken) {
-            check(spoken.type === 'conversation_reply_spoken' && spoken.source === 'rules'
+            check(spoken.type === 'conversation_reply_spoken'
+                && spoken.tone === (event.score > event.previousScore ? 'friendly' : 'unpleasant')
                 && spoken.id === event.spokenEventId && spoken.tick === event.tick
                 && spoken.actorId === event.toId && spoken.targetId === event.fromId,
             path, 'relationship change disagrees with its originating reply');

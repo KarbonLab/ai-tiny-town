@@ -112,7 +112,7 @@ function replyProposal(world: World, text: string): ReplyProposal {
         turn: request.turn,
         actorId: request.actorId,
         targetId: request.targetId,
-        action: 'reply',
+        action: 'reply', tone: 'neutral',
         text,
         providerId: 'fake',
         model: 'fake-model'

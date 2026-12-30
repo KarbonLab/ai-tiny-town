@@ -350,7 +350,8 @@ describe('persistence controls with a storage double and a live village session'
         const request = session.world.greetingRequests()[0];
         expect(session.world.submitGreeting({ ...request, action: 'greet', text: 'Hello.', providerId: 'fixture', model: null }).ok).toBe(true);
         const reply = session.world.replyRequests()[0];
-        expect(session.world.submitReply({ ...reply, action: 'reply', text: 'Saved draft.', providerId: 'fixture', model: null }).ok).toBe(true);
+        const { requestId, sessionId, conversationId, encounterId, turn, actorId, targetId } = reply;
+        expect(session.world.submitReply({ requestId, sessionId, conversationId, encounterId, turn, actorId, targetId, action: 'reply', tone: 'neutral', text: 'Saved draft.', providerId: 'fixture', model: null }).ok).toBe(true);
         await control.initialize();
         await control.save();
         session.reset();

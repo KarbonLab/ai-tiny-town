@@ -324,6 +324,7 @@ export class DecisionOrchestrator {
             return;
         }
         const proposal: ReplyProposal = {
+            tone: parsed.tone,
             requestId: live.requestId,
             sessionId: live.sessionId,
             conversationId: live.conversationId,
@@ -613,6 +614,7 @@ function providerRequest(request: DecisionRequest): ProviderDecisionRequest {
                 time: request.context.time,
                 locationId: request.context.locationId,
                 locationName: request.context.locationName,
+                actorAffinity: request.context.actorAffinity,
                 actor: { ...request.context.actor },
                 target: { ...request.context.target },
                 transcript: request.context.transcript.map((line) => ({ ...line }))
@@ -638,6 +640,7 @@ function greetingProviderRequest(request: GreetingRequest): ProviderGreetingRequ
             time: request.context.time,
             locationId: request.context.locationId,
             locationName: request.context.locationName,
+            actorAffinity: request.context.actorAffinity,
             actor: { ...request.context.actor },
             target: { ...request.context.target }
         }

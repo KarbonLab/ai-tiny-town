@@ -3,7 +3,7 @@
  * checkpoint. This includes movement, slot placement, clock, schedules,
  * encounter and conversation rules, validation, and event allocation.
  */
-const RULES_REVISION = 2;
+const RULES_REVISION = 3;
 
 /** Canonicalize configuration object keys, retaining behavior-sensitive array order. */
 function canonicalConfig(value: unknown): unknown {

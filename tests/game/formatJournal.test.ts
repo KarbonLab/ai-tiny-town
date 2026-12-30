@@ -223,6 +223,7 @@ describe('formatJournal', () => {
             id: 19,
             tick: 1167,
             type: 'conversation_reply_spoken',
+            tone: 'neutral',
             conversationId: 1,
             encounterId: 3,
             turn: 2,

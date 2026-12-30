@@ -46,7 +46,8 @@ class ManualProvider implements DecisionProvider {
 
     async succeed(index: number, text: string): Promise<void> {
         const call = this.calls[index];
-        call.resolve({ status: 'success', reply: { action: call.request.kind === 'greeting' ? 'greet' : 'reply', text } });
+        call.resolve({ status: 'success', reply: call.request.kind === 'greeting'
+            ? { action: 'greet', text } : { action: 'reply', text, tone: 'neutral' } });
         await Promise.resolve();
     }
 }
@@ -77,7 +78,7 @@ function reply(request: ReplyRequest, text = 'Good to see you too.') {
     return {
         requestId: request.requestId, sessionId: request.sessionId,
         encounterId: request.encounterId, conversationId: request.conversationId, turn: request.turn,
-        actorId: request.actorId, targetId: request.targetId, action: 'reply' as const, text, providerId, model
+        actorId: request.actorId, targetId: request.targetId, action: 'reply' as const, tone: 'neutral' as const, text, providerId, model
     };
 }
 

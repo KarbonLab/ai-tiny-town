@@ -11,6 +11,12 @@ export type GreetingAction = (typeof GREETING_ACTIONS)[number];
 
 export const REPLY_ACTIONS = ['reply'] as const;
 
+export const REPLY_TONES = ['friendly', 'neutral', 'unpleasant'] as const;
+export type ReplyTone = (typeof REPLY_TONES)[number];
+
+export const RELATIONSHIP_BANDS = ['wary', 'neutral', 'warm'] as const;
+export type RelationshipBand = (typeof RELATIONSHIP_BANDS)[number];
+
 export type ReplyAction = (typeof REPLY_ACTIONS)[number];
 
 export const DECISION_KINDS = ['greeting', 'reply'] as const;
@@ -42,6 +48,7 @@ export interface GreetingContext {
     readonly locationName: string;
     readonly actor: GreetingParticipant;
     readonly target: GreetingParticipant;
+    readonly actorAffinity: RelationshipBand;
 }
 
 /** One already-spoken line copied into a reply request. */
@@ -64,6 +71,7 @@ export interface ReplyContext {
     readonly locationName: string;
     readonly actor: GreetingParticipant;
     readonly target: GreetingParticipant;
+    readonly actorAffinity: RelationshipBand;
     readonly transcript: readonly ReplyTranscriptLine[];
 }
 
@@ -93,6 +101,7 @@ export interface ReplyProposal {
     readonly targetId: string;
     readonly action: ReplyAction;
     readonly text: string;
+    readonly tone: ReplyTone;
     readonly providerId: string;
     readonly model: string | null;
 }
@@ -106,8 +115,8 @@ export type GreetingParse =
     | { readonly ok: false; readonly reason: GreetingParseReason };
 
 export type ReplyParse =
-    | { readonly ok: true; readonly action: 'reply'; readonly text: string }
-    | { readonly ok: false; readonly reason: GreetingParseReason };
+    | { readonly ok: true; readonly action: 'reply'; readonly text: string; readonly tone: ReplyTone }
+    | { readonly ok: false; readonly reason: GreetingParseReason | 'bad_tone' };
 
 const CONTROL_CHARACTERS = /[\u0000-\u001F\u007F]/;
 
@@ -120,9 +129,20 @@ export function parseGreetingReply(raw: unknown): GreetingParse {
     return parseSpokenAction(raw, 'greet');
 }
 
-/** Accepts only `{ action: "reply", text }` with the same text rules as a greeting. */
+/** Validates the action, speech and tone structurally. Tone accuracy is a model judgment. */
 export function parseConversationReply(raw: unknown): ReplyParse {
-    return parseSpokenAction(raw, 'reply');
+    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+        return { ok: false, reason: 'not_object' };
+    }
+    const { tone, ...speech } = raw as Record<string, unknown>;
+    const parsed = parseSpokenAction(speech, 'reply');
+    if (!parsed.ok) {
+        return parsed;
+    }
+    if (tone !== 'friendly' && tone !== 'neutral' && tone !== 'unpleasant') {
+        return { ok: false, reason: 'bad_tone' };
+    }
+    return { ...parsed, tone };
 }
 
 function parseSpokenAction<Action extends 'greet' | 'reply'>(

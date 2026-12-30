@@ -406,7 +406,8 @@ describe('deterministic conversations', () => {
                 listenerId: 'blacksmith',
                 text: 'nope',
                 source: 'rules',
-                spokenTick: 0
+                spokenTick: 0,
+                tone: null
             });
         }).toThrow(TypeError);
         for (let guard = 0; guard < 20 && world.events().some((event) => event.type === 'greeting_spoken'); guard += 1) {
@@ -441,6 +442,7 @@ interface ConversationLineMutable {
     text: string;
     source: 'rules' | 'model' | 'fallback';
     spokenTick: number;
+    tone: null | 'friendly' | 'neutral' | 'unpleasant';
 }
 
 describe('external greeting conversations', () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { INITIAL_CHARACTERS } from '../../src/simulation/characters';
-import { relationshipBand, Relationships, type ReplyTone } from '../../src/simulation/relationships';
+import type { ReplyTone } from '../../src/shared/decisions';
+import { relationshipBand, Relationships } from '../../src/simulation/relationships';
 
 function spoken(id: number, tone: ReplyTone, actorId = 'a', targetId = 'b') {
     return { type: 'conversation_reply_spoken', id, tone, actorId, targetId } as const;

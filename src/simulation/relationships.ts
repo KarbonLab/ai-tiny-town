@@ -1,7 +1,6 @@
 import type { SimulationEvent } from './events';
 
-export type RelationshipBand = 'wary' | 'neutral' | 'warm';
-export type ReplyTone = 'friendly' | 'neutral' | 'unpleasant';
+import type { RelationshipBand, ReplyTone } from '../shared/decisions';
 
 export interface Relationship {
     readonly fromId: string;

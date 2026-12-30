@@ -1,5 +1,6 @@
 // @ts-expect-error The browser-focused project omits Node's built-in module types.
 import { createHash } from 'node:crypto';
+import type { ReplyTone } from '../../src/shared/decisions';
 import { INITIAL_CHARACTERS } from '../../src/simulation/characters';
 import { describe, expect, it } from 'vitest';
 import { parseVillageMap } from '../../src/game/map/parseTiledMap';
@@ -90,10 +91,10 @@ function greet(world: World): void {
     })).toEqual({ ok: true });
 }
 
-function reply(world: World): void {
+function reply(world: World, tone: ReplyTone = 'neutral'): void {
     const { requestId, sessionId, conversationId, encounterId, turn, actorId, targetId } = world.replyRequests()[0];
     expect(world.submitReply({
-        requestId, sessionId, conversationId, encounterId, turn, actorId, targetId, action: 'reply',
+        requestId, sessionId, conversationId, encounterId, turn, actorId, targetId, action: 'reply', tone,
         providerId: 'fixture', model: 'offline', text: 'Good to see you too.'
     })).toEqual({ ok: true });
 }
@@ -478,7 +479,10 @@ describe('authoritative relationship checkpoints', () => {
         const upgraded = world.exportCheckpoint(savedRun);
         const { relationships, ...preserved } = upgraded.world;
         expect(savedRun).toBe(legacy.runId);
-        expect(preserved).toEqual(legacy.world);
+        expect(JSON.parse(JSON.stringify(preserved, (key, value) =>
+            key === 'tone' || key === 'actorAffinity' ? undefined : value))).toEqual(legacy.world);
+        expect(upgraded.world.replies[0].request.context.actorAffinity).toBe('neutral');
+        expect(upgraded.world.replies[0].draft?.tone).toBe(kind === 'accepted' ? 'neutral' : undefined);
         expect(relationships).toEqual([]);
         expect(world.acceptedReplyDrafts()).toHaveLength(kind === 'accepted' ? 1 : 0);
         expect(world.replyRequests()).toHaveLength(1);
@@ -502,7 +506,8 @@ describe('authoritative relationship checkpoints', () => {
         const fixture = legacyFixtures['./fixtures/m012-rules-spoken.json'];
         const saved = decodeWorldCheckpoint(fixture);
         const restored = World.restoreCheckpoint(fixture, rules).world;
-        expect(restored.events()).toEqual(saved.world.journal.events);
+        expect(restored.events()).toEqual(saved.world.journal.events.map(event => event.type === 'conversation_reply_spoken'
+            ? { ...event, tone: null } : event));
         const speech = restored.events().find(event => event.type === 'conversation_reply_spoken');
         if (!speech) throw new Error('Expected historical Rules speech');
         expect(speech.source).toBe('rules');
@@ -512,6 +517,85 @@ describe('authoritative relationship checkpoints', () => {
         expect(migrated.relationshipScore(speech.actorId, speech.targetId)).toBe(1);
         expect(migrated.relationshipScore(speech.targetId, speech.actorId)).toBe(0);
         roundTrip(migrated, rules);
+    });
+
+    it.each([
+        ['friendly', 1], ['neutral', 0], ['unpleasant', -1]
+    ] as const)('applies a restored %s draft once and only when spoken', (tone, delta) => {
+        const world = openGreeting();
+        const opening = world.greetingRequests()[0];
+        world.setEmotionalState(opening.targetId, { mood: 'angry', intensity: 90, opinion: '' });
+        greet(world);
+        const request = world.replyRequests()[0];
+        expect(request.context.actor.emotionalState.mood).toBe('angry');
+        reply(world, tone);
+        expect(world.relationshipSnapshot()).toEqual([]);
+        const save = world.exportCheckpoint(runId);
+        const invalid = structuredClone(save);
+        Object.assign(invalid.world.replies[0].draft!, { tone: 'grateful' });
+        expect(() => World.restoreCheckpoint(invalid, meeting)).toThrow(/tone/);
+        for (let load = 0; load < 2; load++) {
+            const restored = World.restoreCheckpoint(save, meeting).world;
+            expect(restored.acceptedReplyDrafts()[0].tone).toBe(tone);
+            restored.advance(17);
+            expect(restored.relationshipScore(request.targetId, request.actorId)).toBe(delta);
+            expect(restored.relationshipScore(request.actorId, request.targetId)).toBe(0);
+            expect(restored.events().find(event => event.type === 'conversation_reply_spoken')).toMatchObject({ tone });
+            expect(restored.events().filter(event => event.type === 'relationship_changed')).toHaveLength(delta === 0 ? 0 : 1);
+            const after = roundTrip(restored, meeting);
+            after.advance(34);
+            expect(after.relationshipScore(request.targetId, request.actorId)).toBe(delta);
+        }
+    });
+
+    it('restores an unpleasant effect after its spoken event was evicted', () => {
+        const options = { ...meeting, eventHistoryLimit: 1 };
+        const world = openGreeting(options);
+        greet(world);
+        const request = world.replyRequests()[0];
+        reply(world, 'unpleasant');
+        world.advance(17);
+        expect(world.events().map(event => event.type)).toEqual(['relationship_changed']);
+        const restored = roundTrip(world, options);
+        restored.advance(34);
+        expect(restored.relationshipScore(request.targetId, request.actorId)).toBe(-1);
+        expect(roundTrip(restored, options).relationshipSnapshot()).toEqual(world.relationshipSnapshot());
+    });
+
+    it('freezes only actor-to-target affinity and refreshes it after committed effects', () => {
+        const world = openGreeting();
+        for (let encounter = 0; encounter < 3; encounter++) {
+            greet(world);
+            const previous = world.replyRequests()[0].context;
+            expect(previous.actorAffinity).toBe('neutral');
+            expect(Object.isFrozen(previous)).toBe(true);
+            reply(world, 'unpleasant');
+            world.advance(17);
+            const next = world.replyRequests()[0].context;
+            expect(next.actor.id).toBe(previous.target.id);
+            expect(next.target.id).toBe(previous.actor.id);
+            expect(next.actorAffinity).toBe(encounter === 2 ? 'wary' : 'neutral');
+            expect(previous.actorAffinity).toBe('neutral');
+            expect(Object.keys(next).sort()).toEqual(
+                ['actor', 'actorAffinity', 'day', 'locationId', 'locationName', 'target', 'time', 'transcript']
+            );
+            reply(world, 'friendly');
+            world.advance(32);
+            expect(world.goTo('merchant', 'gate').ok).toBe(true);
+            world.advance(80);
+            expect(world.goTo('merchant', 'inn').ok).toBe(true);
+            until(world, () => world.greetingRequests().length === 1);
+        }
+        const opening = world.greetingRequests()[0];
+        expect(opening.context.actorAffinity).toBe('wary');
+        greet(world);
+        expect(world.replyRequests()[0].context.actorAffinity).toBe('warm');
+    });
+
+    it('rejects the intermediate development checkpoint revision explicitly', () => {
+        const save = openGreeting().exportCheckpoint(runId);
+        save.villageRevision = save.villageRevision.replace('rules-3-', 'rules-2-');
+        expect(() => World.restoreCheckpoint(save, meeting)).toThrow(/unpublished M013.2 development format/);
     });
 
     it('matches M012 snapshots and original journal events over a full scheduled Rules day', () => {
@@ -526,7 +610,7 @@ describe('authoritative relationship checkpoints', () => {
             for (const event of world.events().filter(event => event.id > last)) {
                 last = event.id;
                 if (event.type !== 'relationship_changed') {
-                    events.update(JSON.stringify({ ...event, id: ++originalId }));
+                    events.update(JSON.stringify({ ...event, id: ++originalId }, (key, value) => key === 'tone' ? undefined : value));
                 }
             }
             if (tick < TICKS_PER_DAY) world.step();

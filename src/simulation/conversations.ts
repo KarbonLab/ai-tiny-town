@@ -1,4 +1,4 @@
-import { GREETING_TEXT_MAX, type ReplyContext } from '../shared/decisions';
+import { GREETING_TEXT_MAX, type ReplyContext, type ReplyTone } from '../shared/decisions';
 import type { EncounterContact, EncounterResident } from './encounters';
 import { greetingPermission, type GreetingPermission, type GreetingRequest } from './greetings';
 
@@ -49,6 +49,7 @@ export interface ConversationLine {
     readonly text: string;
     readonly source: 'rules' | 'model' | 'fallback';
     readonly spokenTick: number;
+    readonly tone: ReplyTone | null;
 }
 
 /**

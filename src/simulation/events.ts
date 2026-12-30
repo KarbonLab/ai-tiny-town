@@ -1,3 +1,4 @@
+import type { ReplyTone } from '../shared/decisions';
 import type { ResidentMood } from '../shared/emotions';
 import type { ConversationInterruptionReason } from './conversations';
 import type { EncounterClassification } from './encounters';
@@ -120,6 +121,7 @@ type SimulationEventBody =
     }
     | {
         readonly type: 'conversation_reply_spoken';
+        readonly tone: ReplyTone | null;
         readonly conversationId: number;
         readonly encounterId: number;
         readonly turn: 2 | 3;

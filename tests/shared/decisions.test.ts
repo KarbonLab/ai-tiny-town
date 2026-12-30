@@ -51,6 +51,7 @@ describe('parseGreetingReply', () => {
             time: '12:44',
             locationId: 'inn',
             locationName: 'Inn',
+            actorAffinity: 'neutral',
             actor: {
                 id: 'farmer',
                 name: 'Oliver',
@@ -84,15 +85,28 @@ describe('parseGreetingReply', () => {
 });
 
 describe('parseConversationReply', () => {
+    it.each(['friendly', 'neutral', 'unpleasant'])('accepts %s', tone => {
+        expect(parseConversationReply({ action: 'reply', text: '  I see.  ', tone })).toEqual({ ok: true, action: 'reply', text: 'I see.', tone });
+    });
+
+    it.each([undefined, null, 1, 'grateful'])('rejects an invalid tone %s', tone => {
+        expect(parseConversationReply({ action: 'reply', text: 'I see.', ...(tone === undefined ? {} : { tone }) }))
+            .toEqual({ ok: false, reason: 'bad_tone' });
+    });
+
+    it.each(['score', 'delta', 'targetId'])('rejects an unauthorized %s field', field => {
+        expect(parseConversationReply({ action: 'reply', text: 'I see.', tone: 'friendly', [field]: 1 }))
+            .toEqual({ ok: false, reason: 'extra_fields' });
+    });
     it('accepts a reply action and rejects a greeting tag', () => {
-        expect(parseConversationReply({ action: 'reply', text: 'Busy. Three horseshoes left.' })).toEqual({
+        expect(parseConversationReply({ action: 'reply', tone: 'neutral', text: 'Busy. Three horseshoes left.' })).toEqual({
             ok: true,
-            action: 'reply',
+            action: 'reply', tone: 'neutral',
             text: 'Busy. Three horseshoes left.'
         });
         expect(parseConversationReply({ action: 'greet', text: 'Hello' })).toMatchObject({ reason: 'bad_action' });
-        expect(parseConversationReply({ action: 'reply', text: 'Hi', extra: true })).toMatchObject({ reason: 'extra_fields' });
-        expect(parseConversationReply({ action: 'reply', text: 'a'.repeat(GREETING_TEXT_MAX + 1) })).toMatchObject({
+        expect(parseConversationReply({ action: 'reply', tone: 'neutral', text: 'Hi', extra: true })).toMatchObject({ reason: 'extra_fields' });
+        expect(parseConversationReply({ action: 'reply', tone: 'neutral', text: 'a'.repeat(GREETING_TEXT_MAX + 1) })).toMatchObject({
             reason: 'bad_text'
         });
     });

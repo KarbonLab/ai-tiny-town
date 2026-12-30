@@ -118,7 +118,7 @@ function replyProposal(world: World, text: string): ReplyProposal {
         turn: request.turn,
         actorId: request.actorId,
         targetId: request.targetId,
-        action: 'reply',
+        action: 'reply', tone: 'neutral',
         text,
         providerId: 'fake',
         model: 'fake-model'
@@ -215,16 +215,18 @@ describe('external conversation replies', () => {
         openExternalGreeting(late);
         expect(late.submitGreeting(greetingProposal(late)).ok).toBe(true);
         const lateTick = late.snapshot().tick;
-        const pending = replyProposal(late, 'Too late.');
+        const pending: ReplyProposal = { ...replyProposal(late, 'Too late.'), tone: 'unpleasant' };
         late.advance(17);
         expect(late.snapshot().tick).toBe(lateTick + 17);
         expect(replies(late.events())[0]).toMatchObject({
             source: 'fallback',
+            tone: 'neutral',
             text: 'Good to see you.',
             tick: lateTick + 17
         });
         expect(late.submitReply(pending)).toEqual({ ok: false, reason: 'deadline' });
         expect(replies(late.events())).toHaveLength(1);
+        expect(late.relationshipSnapshot()).toEqual([]);
     });
 
     it('uses exactly one fallback and feeds the actual fallback text into turn 3', () => {
@@ -265,6 +267,9 @@ describe('external conversation replies', () => {
         expect(world.submitReply({ ...proposed, targetId: 'blacksmith' })).toEqual({ ok: false, reason: 'bad_target' });
         expect(world.submitReply({ ...proposed, action: 'greet' as 'reply' })).toEqual({ ok: false, reason: 'bad_action' });
         expect(world.submitReply({ ...proposed, text: '' })).toEqual({ ok: false, reason: 'bad_text' });
+        const unauthorized = { ...proposed, tone: 'friendly' as const, delta: 9 };
+        expect(world.submitReply(unauthorized)).toEqual({ ok: false, reason: 'bad_text' });
+        expect(world.relationshipSnapshot()).toEqual([]);
         expect(world.submitReply({ ...proposed, providerId: '' })).toEqual({ ok: false, reason: 'bad_provider' });
         expect(world.events()).toEqual(before);
         expect(world.submitReply(proposed).ok).toBe(true);
@@ -348,7 +353,7 @@ describe('external conversation replies', () => {
             turn: first!.turn,
             actorId: first!.actorId,
             targetId: first!.targetId,
-            action: 'reply',
+            action: 'reply', tone: 'neutral',
             text: 'Stale.',
             providerId: 'fake',
             model: null

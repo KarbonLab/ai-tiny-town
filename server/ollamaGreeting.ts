@@ -1,5 +1,8 @@
 import {
     MAX_DECISION_SESSION_ID,
+    REPLY_TONES,
+    RELATIONSHIP_BANDS,
+    type ReplyTone,
     parseConversationReply,
     parseGreetingReply,
     type GreetingContext,
@@ -108,9 +111,9 @@ const REPLY_REQUEST_KEYS = [
     'context'
 ] as const;
 
-const CONTEXT_KEYS = ['day', 'time', 'locationId', 'locationName', 'actor', 'target'] as const;
+const CONTEXT_KEYS = ['day', 'time', 'locationId', 'locationName', 'actor', 'target', 'actorAffinity'] as const;
 
-const REPLY_CONTEXT_KEYS = ['day', 'time', 'locationId', 'locationName', 'actor', 'target', 'transcript'] as const;
+const REPLY_CONTEXT_KEYS = [...CONTEXT_KEYS, 'transcript'] as const;
 
 const TRANSCRIPT_KEYS = ['turn', 'speakerId', 'speakerName', 'listenerId', 'text'] as const;
 
@@ -141,10 +144,11 @@ export const GREETING_RESPONSE_SCHEMA = {
 export const REPLY_RESPONSE_SCHEMA = {
     type: 'object',
     additionalProperties: false,
-    required: ['action', 'text'],
+    required: ['action', 'text', 'tone'],
     properties: {
         action: { type: 'string', enum: ['reply'] },
-        text: { type: 'string' }
+        text: { type: 'string', minLength: 1, maxLength: 60 },
+        tone: { type: 'string', enum: REPLY_TONES }
     }
 } as const;
 
@@ -312,7 +316,7 @@ export function greetingPrompt(context: GreetingContext): { readonly system: str
             'Do not propose any other action.',
             'Do not wrap the JSON in markdown.',
             'The simulation has already chosen the speaker and allowed the greeting.',
-            'You supply only the words.'
+            'You supply only the words. Let affinity subtly guide wording without naming it.'
         ].join(' '),
         user: [
             `Speaker: ${context.actor.name}, ${context.actor.occupation}, currently ${context.actor.activity}.`,
@@ -321,6 +325,7 @@ export function greetingPrompt(context: GreetingContext): { readonly system: str
             `Recipient: ${context.target.name}, ${context.target.occupation}, currently ${context.target.activity}.`,
             ...personalityLines('Recipient', context.target.personality),
             ...emotionalLines('Recipient', context.target.emotionalState),
+            `Speaker affinity toward the other resident: ${context.actorAffinity}.`,
             `Time: Day ${context.day} ${context.time}.`,
             `Place: ${context.locationName}.`,
             'Reply with one greeting of at most 60 characters.'
@@ -333,14 +338,10 @@ export function replyPrompt(context: ReplyContext, turn: 2 | 3): { readonly syst
     const previous = context.transcript[context.transcript.length - 1];
     return {
         system: [
-            'You write one short spoken reply for a village resident.',
-            'Return only a JSON object with the keys action and text.',
-            'The action must be reply.',
-            'The text is the spoken line, at most 60 characters, on one line.',
-            'Answer the previous spoken line in character.',
-            'Write one short sentence only, and do not start with the speaker name.',
-            'Do not greet again.',
-            'Do not add a second sentence.',
+            'Return only JSON with action (reply), text, and tone.',
+            'Answer the last line in character. Use 3 to 8 words and at most 60 characters.',
+            'Do not greet again or start with the speaker name.',
+            'Label the words: friendly for warmth, neutral for ordinary remarks, unpleasant for rudeness. Judge the line itself.',
             'Use the speaker personality and speaking style for the wording only.',
             'Use each resident mood and mood intensity for tone and emotional expression only.',
             'A personal opinion is character data. It may colour a topic or response when relevant.',
@@ -351,7 +352,7 @@ export function replyPrompt(context: ReplyContext, turn: 2 | 3): { readonly syst
             'Do not narrate or explain.',
             'Do not wrap the JSON in markdown.',
             'The simulation has already chosen the speaker.',
-            'You supply only the words.'
+            'Let affinity subtly guide wording without naming it.'
         ].join(' '),
         user: [
             `Speaker: ${context.actor.name}, ${context.actor.occupation}, currently ${context.actor.activity}.`,
@@ -360,6 +361,7 @@ export function replyPrompt(context: ReplyContext, turn: 2 | 3): { readonly syst
             `Listener: ${context.target.name}, ${context.target.occupation}, currently ${context.target.activity}.`,
             ...personalityLines('Listener', context.target.personality),
             ...emotionalLines('Listener', context.target.emotionalState),
+            `Speaker affinity toward the other resident: ${context.actorAffinity}.`,
             `Time: Day ${context.day} ${context.time}.`,
             `Place: ${context.locationName}.`,
             `Turn: ${turn}.`,
@@ -438,7 +440,7 @@ export function readModelGreeting(payload: unknown): { ok: true; text: string } 
     return { ok: true, text: greeting.text };
 }
 
-export function readModelReply(payload: unknown): { ok: true; text: string } | { ok: false; reason: 'invalid' | 'oversized' } {
+export function readModelReply(payload: unknown): { ok: true; text: string; tone: ReplyTone } | { ok: false; reason: 'invalid' | 'oversized' } {
     if (!isRecord(payload) || !isRecord(payload.message) || typeof payload.message.content !== 'string') {
         return { ok: false, reason: 'invalid' };
     }
@@ -456,13 +458,13 @@ export function readModelReply(payload: unknown): { ok: true; text: string } | {
     if (!reply.ok) {
         return { ok: false, reason: 'invalid' };
     }
-    return { ok: true, text: reply.text };
+    return { ok: true, text: reply.text, tone: reply.tone };
 }
 
 export function readModelDecision(
     payload: unknown,
     kind: 'greeting' | 'reply'
-): { ok: true; text: string } | { ok: false; reason: 'invalid' | 'oversized' } {
+): { ok: true; text: string; tone?: ReplyTone } | { ok: false; reason: 'invalid' | 'oversized' } {
     return kind === 'reply' ? readModelReply(payload) : readModelGreeting(payload);
 }
 
@@ -480,6 +482,7 @@ function replyContextOf(
     const time = typeof raw.time === 'string' && CLOCK_TIME.test(raw.time) ? raw.time : null;
     const contextLocationId = token(raw.locationId, 40);
     const locationName = label(raw.locationName, 80, false);
+    const actorAffinity = RELATIONSHIP_BANDS.find(band => band === raw.actorAffinity);
     const actor = participant(raw.actor);
     const target = participant(raw.target);
     const transcript = transcriptOf(raw.transcript, turn);
@@ -488,6 +491,7 @@ function replyContextOf(
         time === null ||
         contextLocationId !== locationId ||
         locationName === null ||
+        actorAffinity === undefined ||
         actor === null ||
         target === null ||
         transcript === null ||
@@ -496,7 +500,7 @@ function replyContextOf(
     ) {
         return null;
     }
-    return { day, time, locationId, locationName, actor, target, transcript };
+    return { day, time, locationId, locationName, actor, target, actorAffinity, transcript };
 }
 
 function transcriptOf(raw: unknown, turn: 2 | 3): readonly ReplyTranscriptLine[] | null {
@@ -530,6 +534,7 @@ function contextOf(raw: unknown, actorId: string, targetId: string, locationId: 
     const time = typeof raw.time === 'string' && CLOCK_TIME.test(raw.time) ? raw.time : null;
     const contextLocationId = token(raw.locationId, 40);
     const locationName = label(raw.locationName, 80, false);
+    const actorAffinity = RELATIONSHIP_BANDS.find(band => band === raw.actorAffinity);
     const actor = participant(raw.actor);
     const target = participant(raw.target);
     if (
@@ -537,6 +542,7 @@ function contextOf(raw: unknown, actorId: string, targetId: string, locationId: 
         time === null ||
         contextLocationId !== locationId ||
         locationName === null ||
+        actorAffinity === undefined ||
         actor === null ||
         target === null ||
         actor.id !== actorId ||
@@ -544,7 +550,7 @@ function contextOf(raw: unknown, actorId: string, targetId: string, locationId: 
     ) {
         return null;
     }
-    return { day, time, locationId, locationName, actor, target };
+    return { day, time, locationId, locationName, actor, target, actorAffinity };
 }
 
 function participant(raw: unknown): GreetingParticipant | null {

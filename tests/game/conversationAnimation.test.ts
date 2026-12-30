@@ -120,7 +120,7 @@ function speakingSnapshot(tick: number, overrides: { facing?: 'down' | 'left' | 
 function line(turn: 1 | 2 | 3, speakerId: string, tick: number, source: ConversationLine['source'] = 'rules'): ConversationLine {
     return {
         turn, speakerId, listenerId: speakerId === 'blacksmith' ? 'farmer' : 'blacksmith',
-        text: `Line ${turn}`, source, spokenTick: tick
+        text: `Line ${turn}`, source, spokenTick: tick, tone: null
     };
 }
 
