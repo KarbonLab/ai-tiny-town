@@ -93,7 +93,12 @@ function pad(value: number): string {
 }
 
 export class SimulationClock {
-    private currentTick = 0;
+    private currentTick: number;
+
+    constructor(initialTick = 0) {
+        elapsedSecondsAtTick(initialTick);
+        this.currentTick = initialTick;
+    }
 
     get tick(): number {
         return this.currentTick;

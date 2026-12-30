@@ -85,6 +85,7 @@
 <li>Brief Happy and Angry expressions for all three residents</li>
 <li>Personality profiles used for dialogue wording</li>
 <li>Editable moods, intensity, and a short personal opinion</li>
+<li>A single browser-local village save slot (unreleased)</li>
 <li>An inspector, activity labels, map overlays, and clock controls</li>
 <li>Three conversation modes: <strong>Rules</strong>, <strong>Simulated</strong>, and <strong>Ollama</strong></li>
 </ul>
@@ -95,7 +96,6 @@
 <ul>
 <li>Persistent agent memory</li>
 <li>Relationships that change over time</li>
-<li>Saved world state</li>
 <li>LLM movement or schedule decisions</li>
 <li>A backend simulation server or SQLite persistence</li>
 </ul>
@@ -286,6 +286,11 @@ npm run decisions
 </tr>
 </tbody></table>
 <p>At 1x the world advances 10 ticks per real second. Each tick is 15 simulated seconds, so one real second is 2 minutes 30 seconds of village time. A full day takes 9 minutes 36 seconds. At 10x a day takes 57.6 seconds.</p>
+<h3 id="save-and-load">Save and load</h3>
+<p>The toolbar holds one browser-local village save. <strong>Save</strong> captures the current tick and authoritative village state while the game is running or paused. Confirm before replacing an existing save. The slot shows its saved day, time, tick, and local save timestamp.</p>
+<p><strong>Load</strong> asks before replacing the current village. The restored village opens paused at the saved tick. Use <strong>Step</strong> to advance one tick or <strong>Play</strong> to resume. <strong>Delete Save</strong> removes the saved checkpoint after confirmation and leaves the live village in place.</p>
+<p><strong>Reset</strong> starts a new run and keeps the saved checkpoint. A page refresh also starts the regular initial village and displays any existing save for explicit loading.</p>
+<p>The slot uses IndexedDB and belongs to the current browser profile and origin, including the scheme, host, and port. Clearing site data removes it. Browser storage permissions and quota can prevent saving. If another tab changes the slot, review the updated save before retrying an overwrite or deletion. Loading requires a supported checkpoint version and a compatible village configuration. Exportable save files and cloud sync are outside this preview.</p>
 <h3 id="map-and-inspection">Map and inspection</h3>
 <table>
 <thead>
@@ -336,7 +341,7 @@ npm run decisions
 <td></td>
 </tr>
 </tbody></table>
-<p>Click a resident to inspect them. The inspector can send that resident to a destination, and it can edit mood, intensity, and opinion while the village is paused. The journal lists recent simulation events.</p>
+<p>Click a resident to inspect them. The inspector can send that resident to a destination. To edit mood, intensity, or opinion, pause the village and use <strong>Apply</strong> to commit the change. An amber Apply button and <strong>Unapplied changes</strong> indicate that the editor still holds a draft. Save captures the applied values. The journal lists recent simulation events.</p>
 <p>Map editing is described in <a href="tiled.html"><code>docs/TILED.md</code></a>. After changing <code>maps/village.tmx</code>, export with <code>npm run map:export</code>. That command needs Tiled installed.</p>
 <h2 id="checks">Checks</h2>
 <pre><code class="language-bash">npm run validate:repository
@@ -374,7 +379,7 @@ Confirm <code>public/assets/maps/village.json</code> exists. If you edited the <
 <h2 id="known-limitations">Known limitations</h2>
 <ul>
 <li>Experimental preview. Expect rough edges.</li>
-<li>Three residents, one village, no save files.</li>
+<li>Three residents, one village, and one save slot per browser profile and origin.</li>
 <li>Walking sprites can pass through each other.</li>
 <li>Moods do not change on their own.</li>
 <li>Conversation text is capped at 60 characters.</li>
@@ -383,11 +388,10 @@ Confirm <code>public/assets/maps/village.json</code> exists. If you edited the <
 <li>Persistent memory, relationships, and LLM action planning are unfinished.</li>
 </ul>
 <h2 id="planned-experiments">Planned experiments</h2>
-<p>The next major development direction is persistent village state, individual
-relationships, and compact individual memories.</p>
+<p>The next major development direction is individual relationships and compact
+individual memories, building on the browser-local persistence foundation.</p>
 <p>These later directions are planned, not current features:</p>
 <ul>
-<li>Persistent village state</li>
 <li>Individual relationships and compact memories</li>
 <li>Needs, motivations, and autonomous decisions</li>
 <li>Village economy and player influence</li>

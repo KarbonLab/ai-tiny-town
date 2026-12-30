@@ -44,6 +44,17 @@
                 <button type="button" data-action="provider" data-provider="simulated">Simulated</button>
                 <button type="button" data-action="provider" data-provider="ollama">Ollama</button>
             </div>
+            <section class="toolbar-row" id="persistence-controls" aria-label="Village save">
+                <div class="toolbar-row">
+                    <button type="button" data-action="save-village" aria-describedby="save-summary" disabled>Save</button>
+                    <button type="button" data-action="load-village" aria-describedby="save-summary" disabled>Load</button>
+                    <button type="button" data-action="delete-save" aria-describedby="save-summary" disabled>Delete Save</button>
+                </div>
+                <div id="save-status">
+                    <span id="save-summary">Checking for a saved village…</span>
+                    <span id="save-feedback" role="status" aria-atomic="true"></span>
+                </div>
+            </section>
         </header>
         <div id="workspace">
             <div id="game-container"></div>
@@ -88,7 +99,8 @@
                                 <input id="emotion-opinion" type="text" maxlength="160" autocomplete="off" spellcheck="false" />
                             </label>
                             <div id="emotion-commands">
-                                <button type="button" data-action="apply-emotion">Apply</button>
+                                <button type="button" data-action="apply-emotion" aria-describedby="emotion-unapplied">Apply</button>
+                                <span id="emotion-unapplied" role="status" aria-atomic="true"></span>
                                 <button type="button" data-action="reset-emotion">Reset emotional state</button>
                             </div>
                         </section>

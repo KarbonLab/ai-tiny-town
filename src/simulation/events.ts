@@ -221,6 +221,21 @@ export class EventHistory {
         this.nextId = 1;
     }
 
+    /** Installs the journal of a detached, validated world candidate. */
+    restoreCheckpoint(events: readonly SimulationEvent[], nextId: number): void {
+        this.items = events.map((event) => {
+            if ('residentIds' in event) {
+                Object.freeze(event.residentIds);
+            }
+            if ('participantIds' in event) {
+                Object.freeze(event.participantIds);
+            }
+            Object.freeze(event.relatedIds);
+            return Object.freeze(event);
+        });
+        this.nextId = nextId;
+    }
+
     /** Next id that will be assigned. Starts at 1 and returns to 1 on reset. */
     get sequence(): number {
         return this.nextId;

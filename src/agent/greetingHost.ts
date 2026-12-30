@@ -16,6 +16,7 @@ import type { DecisionOrchestrator } from './DecisionOrchestrator';
  * A fallback emitted by that step has already been recorded, so a model reply cannot replace it.
  *
  * Resume: submit at the paused tick and do not step. Later running frames may advance.
+ * A restored binding remains idle through paused frames until Step or Resume.
  */
 export type GreetingHostCommand =
     | { readonly kind: 'frame'; readonly running: boolean; readonly ticks: number }
@@ -43,13 +44,19 @@ export function advanceGreetingHost(
             orchestrator.reconcile();
             return;
         case 'step':
+            orchestrator.releaseRestorePause();
             orchestrator.applyBuffered();
             world.step();
             orchestrator.reconcile();
             return;
-        case 'resume':
+        case 'resume': {
+            const restored = orchestrator.releaseRestorePause();
             orchestrator.applyBuffered();
+            if (restored) {
+                orchestrator.reconcile();
+            }
             return;
+        }
         default: {
             const unknown: never = command;
             return unknown;

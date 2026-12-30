@@ -17,7 +17,7 @@ import {
     type EncounterResident,
     type EncounterSettings
 } from './encounters';
-import { EventHistory, type RouteCancelReason, type SimulationEvent, type SimulationEventInput } from './events';
+import { DEFAULT_EVENT_HISTORY_LIMIT, EventHistory, type RouteCancelReason, type SimulationEvent, type SimulationEventInput } from './events';
 import { advanceMovement, facingFor } from './navigation/movement';
 import { findPath, type WorldPoint } from './navigation/pathfinding';
 import type { PixelRect } from './navigation/footprints';
@@ -65,7 +65,7 @@ import {
     type GreetingSubmission
 } from './greetings';
 import type { GreetingProposal, ReplyProposal, ReplyTranscriptLine } from '../shared/decisions';
-import { parseConversationReply, parseGreetingReply } from '../shared/decisions';
+import { MAX_DECISION_SESSION_ID, parseConversationReply, parseGreetingReply } from '../shared/decisions';
 import {
     copyEmotionalState,
     DEFAULT_EMOTIONAL_STATE,
@@ -75,6 +75,12 @@ import {
 } from '../shared/emotions';
 import { personalitySnapshotFor, type PersonalitySnapshot } from '../shared/personalities';
 import { elapsedSecondsAtTick, formatTime, SimulationClock, type SimulationTime } from './SimulationClock';
+import {
+    CHECKPOINT_FORMAT, CHECKPOINT_VERSION, decodeWorldCheckpoint, IncompatibleCheckpointError,
+    type CheckpointWorld, type WorldCheckpoint
+} from './checkpointSchema';
+import { validateWorldCheckpoint } from './validateWorldCheckpoint';
+import { villageCompatibilityRevision } from './villageRevision';
 
 /** Manual, Demo, and Schedule are mutually exclusive. Enabling one automatic mode clears the other. */
 export const CONTROL_MODES = ['manual', 'demo', 'schedule'] as const;
@@ -133,12 +139,13 @@ export interface WorldSnapshot extends SimulationTime {
  * and wall-clock dependencies so it can run headless or on a backend.
  */
 export class World {
-    private readonly clock = new SimulationClock();
+    private clock = new SimulationClock();
     private readonly markers: readonly SpawnMarker[];
     private readonly walk: WalkMap | undefined;
     private readonly collision: readonly PixelRect[];
     private readonly slotsByLocation: ReadonlyMap<string, readonly StandingSlot[]>;
     private readonly schedules: readonly DailySchedule[];
+    private readonly eventHistoryLimit: number;
     private readonly routeTrace: { plans: number } | undefined;
     private characters: CharacterState[];
     private readonly initialCharacters: readonly CharacterState[];
@@ -173,7 +180,8 @@ export class World {
         );
         this.schedules = options?.schedules ?? INITIAL_SCHEDULES;
         this.routeTrace = options?.routeTrace;
-        this.history = new EventHistory(options?.eventHistoryLimit);
+        this.eventHistoryLimit = options?.eventHistoryLimit ?? DEFAULT_EVENT_HISTORY_LIMIT;
+        this.history = new EventHistory(this.eventHistoryLimit);
         this.encounterRules = encounterSettings({
             enterRadius: options?.encounterEnterRadius,
             exitRadius: options?.encounterExitRadius,
@@ -187,6 +195,139 @@ export class World {
         this.initialCharacters = placed.map((character) => freezeCharacter(copyCharacter(character)));
         this.characters = this.initialCharacters.map((character) => copyCharacter(character));
         this.restoreEmotionalDefaults();
+    }
+
+    /** Captures authoritative state as detached JSON data for the supplied village run. */
+    exportCheckpoint(runId: string): WorldCheckpoint {
+        return decodeWorldCheckpoint({
+            format: CHECKPOINT_FORMAT,
+            schemaVersion: CHECKPOINT_VERSION,
+            villageRevision: this.compatibilityRevision(),
+            runId,
+            world: {
+                tick: this.clock.tick,
+                mode: this.mode,
+                greetingMode: this.greetingsMode,
+                decisionSession: this.sessionId,
+                residents: this.characters.map(checkpointResident),
+                emotions: [...this.emotionalByResident].map(([residentId, state]) => ({ residentId, state })),
+                contacts: this.contacts,
+                consumedEncounterIds: [...this.consumedConversationEncounters],
+                conversations: [...this.conversationsById.values()],
+                greetingRequests: [...this.greetingCases.values()].map((item) => item.request),
+                replies: [...this.replyCases.values()],
+                retiredRequests: this.retiredOrder.map((requestId) => ({ requestId, ...this.retiredRequests.get(requestId)! })),
+                nextEncounterId: this.nextEncounterId,
+                nextConversationId: this.nextConversationId,
+                nextReplySerial: this.nextReplySerial,
+                journal: { events: this.history.snapshot(), nextEventId: this.history.sequence }
+            }
+        });
+    }
+
+    /**
+     * Constructs a headless candidate. The saved decision generation is kept
+     * for exact offline continuation. A live host must rebind before using it.
+     */
+    static restoreCheckpoint(input: unknown, options?: WorldOptions): { world: World; runId: string } {
+        const checkpoint = decodeWorldCheckpoint(input);
+        const candidate = new World(options);
+        if (checkpoint.villageRevision !== candidate.compatibilityRevision()) {
+            throw new IncompatibleCheckpointError('Invalid checkpoint at $.villageRevision: save is incompatible with this village configuration or simulation rules');
+        }
+        validateWorldCheckpoint(checkpoint.world, {
+            residents: candidate.initialCharacters,
+            markers: candidate.markers,
+            walk: candidate.walk,
+            collision: candidate.collision,
+            slots: candidate.slotsByLocation,
+            schedules: candidate.schedules,
+            eventHistoryLimit: candidate.eventHistoryLimit,
+            encounterConfirmTicks: candidate.encounterRules.confirmTicks,
+            greetingDeadlineTicks: candidate.greetingDeadlineTicks
+        });
+        candidate.installCheckpoint(checkpoint.world);
+        return { world: candidate, runId: checkpoint.runId };
+    }
+
+    private compatibilityRevision(): string {
+        return villageCompatibilityRevision({
+            markers: this.markers,
+            walk: this.walk ?? null,
+            collision: this.collision,
+            roster: this.initialCharacters,
+            personalities: this.initialCharacters.map(({ id }) => personalitySnapshotFor(id)),
+            schedules: this.schedules,
+            demoRoutes: DEMO_ROUTES,
+            encounterRules: this.encounterRules,
+            greetingDeadlineTicks: this.greetingDeadlineTicks,
+            eventHistoryLimit: this.eventHistoryLimit
+        });
+    }
+
+    private installCheckpoint(state: CheckpointWorld): void {
+        this.clock = new SimulationClock(state.tick);
+        this.mode = state.mode;
+        this.greetingsMode = state.greetingMode;
+        this.sessionId = state.decisionSession;
+        this.characters = state.residents.map((resident, index) => ({ ...this.initialCharacters[index], ...resident }));
+        for (const { residentId, state: emotionalState } of state.emotions) {
+            this.emotionalByResident.set(residentId, copyEmotionalState(emotionalState));
+        }
+        this.contacts = state.contacts;
+        for (const id of state.consumedEncounterIds) {
+            this.consumedConversationEncounters.add(id);
+        }
+        for (const conversation of state.conversations) {
+            this.conversationsById.set(conversation.conversationId, conversation);
+            for (const residentId of conversation.participantIds) {
+                this.reservedByResident.set(residentId, conversation.conversationId);
+            }
+        }
+        for (const request of state.greetingRequests) {
+            this.greetingCases.set(request.requestId, { request });
+        }
+        for (const reply of state.replies) {
+            this.replyCases.set(reply.request.requestId, reply);
+        }
+        for (const { requestId, sessionId, reason } of state.retiredRequests) {
+            this.retiredOrder.push(requestId);
+            this.retiredRequests.set(requestId, { sessionId, reason });
+        }
+        this.nextEncounterId = state.nextEncounterId;
+        this.nextConversationId = state.nextConversationId;
+        this.nextReplySerial = state.nextReplySerial;
+        this.history.restoreCheckpoint(state.journal.events, state.journal.nextEventId);
+    }
+
+    /** Prepare a detached candidate for a new live decision generation. */
+    rebindDecisionSession(abandonedSession: number, providerMode: GreetingMode): void {
+        const freshSession = nextDecisionSession(Math.max(this.sessionId, abandonedSession));
+        this.sessionId = freshSession;
+        // Existing turns keep their rules, drafts and deadlines. The runtime provider controls new opportunities.
+        this.greetingsMode = providerMode;
+        this.retiredRequests.clear();
+        this.retiredOrder.length = 0;
+        const greetings = [...this.greetingCases.values()];
+        this.greetingCases.clear();
+        for (const { request } of greetings) {
+            const requestId = externalGreetingRequestId(freshSession, request.encounterId);
+            this.greetingCases.set(requestId, { request: { ...request, sessionId: freshSession, requestId } });
+            this.conversationForEncounter(request.encounterId)!.requestId = requestId;
+        }
+        const replies = [...this.replyCases.values()];
+        this.replyCases.clear();
+        for (const item of replies) {
+            const { request } = item;
+            if (item.draft !== null) {
+                this.replyCases.set(request.requestId, item);
+                continue;
+            }
+            const serial = Number(request.requestId.split(':')[4]);
+            const requestId = replyRequestId(freshSession, request.conversationId, request.turn, serial);
+            this.replyCases.set(requestId, { request: { ...request, sessionId: freshSession, requestId }, draft: null });
+            this.conversationsById.get(request.conversationId)!.replyRequestId = requestId;
+        }
     }
 
     /**
@@ -239,6 +380,7 @@ export class World {
      * rejected. Greeting mode is left as it was.
      */
     reset(): void {
+        const freshSession = nextDecisionSession(this.sessionId);
         this.clock.reset();
         this.mode = 'manual';
         this.history.reset();
@@ -253,7 +395,7 @@ export class World {
         this.reservedByResident.clear();
         this.nextConversationId = 1;
         this.nextReplySerial = 1;
-        this.sessionId += 1;
+        this.sessionId = freshSession;
         this.characters = this.initialCharacters.map((character) => copyCharacter(character));
         this.restoreEmotionalDefaults();
     }
@@ -501,6 +643,9 @@ export class World {
         }
         const pending = [...this.replyCases.values()];
         for (const item of pending) {
+            if (this.isRestoredDraft(item)) {
+                continue;
+            }
             this.retireReply(item, 'unknown_request');
             const conversation = this.conversationsById.get(item.request.conversationId);
             if (!conversation || conversation.phase !== 'between_turns') {
@@ -1216,14 +1361,24 @@ export class World {
 
     private convertPendingRepliesToRules(): void {
         for (const item of [...this.replyCases.values()]) {
-            this.retireReply(item, 'unknown_request');
+            if (!this.isRestoredDraft(item)) {
+                this.retireReply(item, 'unknown_request');
+            }
         }
         for (const conversation of this.conversationsById.values()) {
+            const reply = conversation.replyRequestId === null ? undefined : this.replyCases.get(conversation.replyRequestId);
+            if (reply && this.isRestoredDraft(reply)) {
+                continue;
+            }
             conversation.replyRequestId = null;
             if (conversation.phase === 'between_turns') {
                 conversation.usesRulesReplies = true;
             }
         }
+    }
+
+    private isRestoredDraft(item: ReplyCase): boolean {
+        return item.draft !== null && item.request.sessionId < this.sessionId;
     }
 
     private reopenRepliesForExternalMode(): void {
@@ -1253,7 +1408,9 @@ export class World {
 
     private retireReply(item: ReplyCase, reason: GreetingRejectionReason): void {
         this.replyCases.delete(item.request.requestId);
-        this.rememberRetired(item.request.requestId, item.request.sessionId, reason);
+        if (item.request.sessionId === this.sessionId) {
+            this.rememberRetired(item.request.requestId, item.request.sessionId, reason);
+        }
     }
 
     private rememberRetired(requestId: string, sessionId: number, reason: GreetingRejectionReason): void {
@@ -1962,6 +2119,18 @@ function copyCharacter(source: CharacterState): CharacterState {
         ...source,
         path: source.path.map((point) => ({ x: point.x, y: point.y }))
     };
+}
+
+function checkpointResident(character: CharacterState) {
+    const { name, occupation, homeId, workplaceId, spawnId, artwork, ...state } = character;
+    return state;
+}
+
+function nextDecisionSession(previous: number): number {
+    if (!Number.isSafeInteger(previous) || previous < 1 || previous >= MAX_DECISION_SESSION_ID) {
+        throw new RangeError('No fresh decision session is available within the decision bridge limit.');
+    }
+    return previous + 1;
 }
 
 interface GreetingCase {

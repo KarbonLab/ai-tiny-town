@@ -1,12 +1,12 @@
 import { Scene } from 'phaser';
-import { DecisionOrchestrator } from '../../agent/DecisionOrchestrator';
-import { advanceGreetingHost } from '../../agent/greetingHost';
 import { HttpGreetingProvider } from '../../agent/HttpGreetingProvider';
 import { SimulatedGreetingProvider } from '../../agent/SimulatedGreetingProvider';
 import { DEFAULT_EMOTIONAL_STATE } from '../../shared/emotions';
 import { formatJournal, type JournalNames } from '../journal/formatJournal';
 import { formatTime } from '../../simulation/SimulationClock';
-import { World } from '../../simulation/World';
+import { VillageSession } from '../VillageSession';
+import { IndexedDbSaveSlot } from '../persistence/IndexedDbSaveSlot';
+import { PersistenceControls, type RestorePresentation } from '../persistence/PersistenceControls';
 import { CharacterView, createCharacterAnimations, queueCharacterSheets } from '../characters/CharacterView';
 import {
     CHARACTER_METADATA_KEY, CHARACTER_METADATA_URL, EXPRESSION_CHARACTER_CLIPS, TALK_CHARACTER_CLIPS,
@@ -26,12 +26,9 @@ const BASE_TICKS_PER_SECOND = 10;
 const SPEEDS = [1, 2, 5, 10] as const;
 type Speed = (typeof SPEEDS)[number];
 
-// Frame deltas above this are clamped, so time lost to tab suspension or long stalls is skipped rather than caught up.
-const MAX_FRAME_DELTA_MS = 250;
-
 /**
- * The only gameplay scene. It owns the `World`, advances it on a fixed-step
- * accumulator, and draws snapshots. Phaser's frame loop is presentation only:
+ * The only gameplay scene. It advances the village session and draws snapshots.
+ * Phaser's frame loop is presentation only:
  * the simulation clock does not follow wall time, and sprite positions are
  * never written back into `World`.
  *
@@ -39,18 +36,16 @@ const MAX_FRAME_DELTA_MS = 250;
  * character sprites are created only after that load. A parse or texture
  * failure draws an error panel instead of leaving the canvas blank.
  *
- * Conversation proposals are submitted only through `advanceGreetingHost`.
+ * Conversation proposals are submitted only at the session's tick boundaries.
  * A provider callback may buffer a reply; it must not call the world.
  */
 export class TownScene extends Scene {
-    private world?: World;
-    private running = true;
+    private village?: VillageSession;
     private speed: Speed = 1;
-    private accumulatorMs = 0;
     private hud?: DomHud;
+    private persistence?: PersistenceControls;
     private journalNames?: JournalNames;
     private journalSequence = -1;
-    private decisions?: DecisionOrchestrator;
     private readonly simulatedProvider = new SimulatedGreetingProvider();
     private readonly httpProvider = new HttpGreetingProvider();
     private ollamaStatus: 'checking' | 'up' | 'unreachable' | 'down' = 'checking';
@@ -72,6 +67,42 @@ export class TownScene extends Scene {
         super('TownScene');
     }
 
+    private get world() { return this.village?.world; }
+    private get decisions() { return this.village?.decisions; }
+    private get running() { return this.village?.running ?? true; }
+
+    /** Storage and controls can use this scene boundary once the village is ready. */
+    exportCheckpoint() {
+        if (!this.village) {
+            throw new Error('The village is not ready.');
+        }
+        return this.village.exportCheckpoint();
+    }
+
+    restoreCheckpoint(input: unknown): RestorePresentation {
+        if (!this.village || !this.hud || !this.characters) {
+            throw new Error('The village is not ready.');
+        }
+        const previous = this.village.world;
+        try {
+            this.village.restoreCheckpoint(input);
+            this.journalSequence = -1;
+            this.notice = 'Restored village.';
+            this.hud.resetEmotionalEditor();
+            this.characters.clearSpeech();
+            this.characters.clearSelection();
+            this.refreshHud(true);
+            this.paths?.redraw(this.village.world.snapshot(), this.characters);
+            return 'restored';
+        } catch (error) {
+            if (this.village.world === previous) {
+                throw error;
+            }
+            console.error('Unable to refresh the restored village presentation.', error);
+            return 'presentation-failed';
+        }
+    }
+
     private mapLoadFailure: string | undefined;
 
     preload() {
@@ -88,9 +119,7 @@ export class TownScene extends Scene {
 
     create() {
         this.releaseHud();
-        this.running = true;
         this.speed = 1;
-        this.accumulatorMs = 0;
         this.journalSequence = -1;
         this.notice = '';
         this.activitiesVisible = false;
@@ -114,7 +143,7 @@ export class TownScene extends Scene {
                 throw new Error(`Character metadata failed to load from ${CHARACTER_METADATA_URL}.`);
             }
             const walk = walkMapFromVillage(mapJson, this.map);
-            this.world = new World({
+            this.village = new VillageSession({
                 markers: this.map.markers.map((marker) => ({
                     locationId: marker.locationId,
                     x: marker.x,
@@ -124,9 +153,8 @@ export class TownScene extends Scene {
                 walk,
                 collision: this.map.collision
             });
-            this.decisions = new DecisionOrchestrator(this.world);
             this.pendingWalk = walk;
-            const artworks = [...new Set(this.world.snapshot().characters.map((character) => character.artwork))];
+            const artworks = [...new Set(this.village.world.snapshot().characters.map((character) => character.artwork))];
             const optionalClips = [...TALK_CHARACTER_CLIPS, ...WORK_ANIMATIONS, ...EXPRESSION_CHARACTER_CLIPS];
             this.characterClips = characterClips(metadata, artworks,
                 optionalClips.filter((clip) => artworks.includes(clip.artwork)));
@@ -165,6 +193,11 @@ export class TownScene extends Scene {
             this.refreshHud();
         });
         this.createHud();
+        this.persistence = new PersistenceControls(
+            new IndexedDbSaveSlot(), this, (message) => window.confirm(message),
+            (view) => this.hud?.setPersistence(view)
+        );
+        void this.persistence.initialize();
         this.bindKeys();
         this.refreshHud();
         this.refreshOllamaHealth(true);
@@ -209,37 +242,25 @@ export class TownScene extends Scene {
         this.debug?.syncZoom(zoom);
         this.paths?.syncZoom(zoom);
 
-        if (!this.hud || !this.world) {
+        if (!this.hud || !this.village) {
             return;
         }
         this.refreshOllamaHealth();
 
         // One tick is 100 ms at 1x. Several ticks may run in one frame at higher speeds.
         const msPerTick = 1000 / (BASE_TICKS_PER_SECOND * this.speed);
-        let ticks = 0;
-        if (this.running) {
-            this.accumulatorMs += Math.min(delta, MAX_FRAME_DELTA_MS);
-            ticks = Math.floor(this.accumulatorMs / msPerTick);
-            if (ticks > 0) {
-                this.accumulatorMs -= ticks * msPerTick;
-            }
-        }
-        const sequence = this.world.eventSequence();
-        // Submit buffered replies at the current tick, advance due ticks, then reconcile.
-        // Nothing is submitted between the steps inside `advance`.
-        if (this.decisions) {
-            advanceGreetingHost(this.world, this.decisions, { kind: 'frame', running: this.running, ticks });
-        }
-        if (ticks > 0 || this.world.eventSequence() !== sequence) {
+        const sequence = this.village.world.eventSequence();
+        const ticks = this.village.frame(delta, msPerTick);
+        if (ticks > 0 || this.village.world.eventSequence() !== sequence) {
             this.refreshHud();
         } else {
             this.paintDecisions();
         }
 
         // Blend between the previous and current simulation positions. The sprite is never written back.
-        this.characters?.present(this.running ? this.accumulatorMs / msPerTick : 1);
+        this.characters?.present(this.running ? this.village.interpolation(msPerTick) : 1);
         if (this.paths?.visible) {
-            this.paths.redraw(this.world.snapshot(), this.characters);
+            this.paths.redraw(this.village.world.snapshot(), this.characters);
         }
     }
 
@@ -250,21 +271,14 @@ export class TownScene extends Scene {
     }
 
     private togglePlay() {
-        const starting = !this.running;
-        this.running = starting;
-        this.accumulatorMs = 0;
-        if (starting && this.world && this.decisions) {
-            advanceGreetingHost(this.world, this.decisions, { kind: 'resume' });
-        }
+        this.village?.togglePlay();
         this.refreshHud();
     }
 
     private stepOnce() {
-        if (!this.world || !this.decisions || this.running) {
-            return;
+        if (this.village?.stepOnce()) {
+            this.refreshHud();
         }
-        advanceGreetingHost(this.world, this.decisions, { kind: 'step' });
-        this.refreshHud();
     }
 
     private setSpeed(speed: Speed) {
@@ -273,9 +287,13 @@ export class TownScene extends Scene {
     }
 
     private resetWorld() {
-        this.world?.reset();
-        this.decisions?.reset();
-        this.accumulatorMs = 0;
+        try {
+            this.village?.reset();
+        } catch (error) {
+            this.notice = error instanceof Error ? error.message : String(error);
+            this.refreshHud();
+            return;
+        }
         this.notice = 'Manual.';
         this.hud?.resetEmotionalEditor();
         this.characters?.clearSpeech();
@@ -298,6 +316,9 @@ export class TownScene extends Scene {
                 }
             },
             reset: () => this.resetWorld(),
+            saveVillage: () => { void this.persistence?.save(); },
+            loadVillage: () => { void this.persistence?.load(); },
+            deleteSave: () => { void this.persistence?.remove(); },
             resetCamera: () => this.cameraControl.reset(),
             fitMap: () => this.cameraControl.fit(),
             toggleGrid: () => {
@@ -392,6 +413,10 @@ export class TownScene extends Scene {
     }
 
     private releaseHud(): void {
+        this.persistence?.dispose();
+        this.persistence = undefined;
+        this.village?.dispose();
+        this.village = undefined;
         this.healthAbort?.abort();
         this.healthAbort = undefined;
         this.healthInFlight = false;
@@ -408,7 +433,7 @@ export class TownScene extends Scene {
             return;
         }
         this.journalSequence = sequence;
-        this.hud.setJournal(formatJournal(this.world.events(), this.journalNames), sequence);
+        this.hud.setJournal(formatJournal(this.world.events(), this.journalNames));
     }
 
     private toggleActivities(): void {

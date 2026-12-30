@@ -4,6 +4,7 @@ import {
     editEmotionalDraft,
     emotionalApplyIntent,
     emotionalResetIntent,
+    hasUnappliedEmotionalChanges,
     refreshEmotionalDraft
 } from '../../src/game/characters/emotionalEditor';
 
@@ -51,5 +52,14 @@ describe('emotional inspector drafts', () => {
 
     it('clears the draft when no resident is selected', () => {
         expect(refreshEmotionalDraft(createEmotionalDraft('farmer', happy), null, null)).toBeNull();
+    });
+
+    it('compares all draft fields against current authoritative state with Apply normalization', () => {
+        const draft = createEmotionalDraft('farmer', happy);
+        expect(hasUnappliedEmotionalChanges(editEmotionalDraft(draft, { mood: 'sad' }), happy)).toBe(true);
+        expect(hasUnappliedEmotionalChanges(editEmotionalDraft(draft, { intensity: 41 }), happy)).toBe(true);
+        expect(hasUnappliedEmotionalChanges(editEmotionalDraft(draft, { opinion: 'Different opinion' }), happy)).toBe(true);
+        expect(hasUnappliedEmotionalChanges(editEmotionalDraft(draft, { opinion: ` ${happy.opinion} ` }), happy)).toBe(false);
+        expect(hasUnappliedEmotionalChanges(draft, angry)).toBe(true);
     });
 });

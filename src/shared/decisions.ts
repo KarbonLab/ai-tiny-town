@@ -1,6 +1,9 @@
 import type { EmotionalState } from './emotions';
 import type { PersonalitySnapshot } from './personalities';
 
+/** Inclusive upper limit accepted by the decision bridge. */
+export const MAX_DECISION_SESSION_ID = 1_000_000_000;
+
 /** Actions a decision proposal may name. */
 export const GREETING_ACTIONS = ['greet'] as const;
 

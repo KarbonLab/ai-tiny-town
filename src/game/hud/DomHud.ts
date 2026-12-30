@@ -1,6 +1,7 @@
 import { OLLAMA_PROVIDER_ID } from '../../agent/DecisionProvider';
 import { formatDecisionDiagnostics, type DecisionDiagnostics } from '../../agent/DecisionOrchestrator';
 import {
+    DEFAULT_EMOTIONAL_STATE,
     MOOD_INTENSITY_MAX,
     MOOD_INTENSITY_MIN,
     RESIDENT_MOODS,
@@ -14,16 +15,23 @@ import {
     editEmotionalDraft,
     emotionalApplyIntent,
     emotionalResetIntent,
+    hasUnappliedEmotionalChanges,
     refreshEmotionalDraft,
     type EmotionalDraft
 } from '../characters/emotionalEditor';
 import { TIMELINE_COLORS, type ResidentInspection } from '../characters/residentInspector';
+import type { PersistenceView } from '../persistence/PersistenceControls';
+
+const PERSISTENCE_ACTIONS = ['save-village', 'load-village', 'delete-save'];
 
 export interface HudHandlers {
     play(): void;
     step(): void;
     setSpeed(speed: number): void;
     reset(): void;
+    saveVillage(): void;
+    loadVillage(): void;
+    deleteSave(): void;
     resetCamera(): void;
     fitMap(): void;
     toggleGrid(): void;
@@ -78,9 +86,10 @@ export class DomHud {
     private providerKey = '';
     private noticeKey = '';
     private inspectorKey = '';
-    private journalKey = '';
     private flagsKey = '';
     private emotionalDraft: EmotionalDraft | null = null;
+    private appliedEmotion: EmotionalState | null = null;
+    private persistenceFocus?: HTMLButtonElement;
     private readonly onClick: (event: MouseEvent) => void;
     private readonly onInput: (event: Event) => void;
     private readonly onKeyDown: (event: KeyboardEvent) => void;
@@ -108,10 +117,12 @@ export class DomHud {
         this.root.removeEventListener('keydown', this.onKeyDown);
     }
 
-    /** World reset restores default moods; unfinished inspector drafts must not survive that. */
+    /** Discards unfinished edits when the village resets or the host adopts a save. */
     resetEmotionalEditor(): void {
         this.emotionalDraft = null;
+        this.appliedEmotion = null;
         this.inspectorKey = '';
+        this.paintEmotionalChanges();
     }
 
     setClock(clock: HudClock): void {
@@ -198,6 +209,8 @@ export class DomHud {
             empty.hidden = false;
             details.hidden = true;
             this.emotionalDraft = refreshEmotionalDraft(this.emotionalDraft, null, null);
+            this.appliedEmotion = null;
+            this.paintEmotionalChanges();
             return;
         }
         empty.hidden = true;
@@ -232,12 +245,7 @@ export class DomHud {
         }
     }
 
-    setJournal(lines: readonly string[], sequence: number): void {
-        const key = `${sequence}|${lines.length}`;
-        if (key === this.journalKey) {
-            return;
-        }
-        this.journalKey = key;
+    setJournal(lines: readonly string[]): void {
         const list = document.getElementById('journal-list');
         if (!list) {
             return;
@@ -257,13 +265,40 @@ export class DomHud {
         list.parentElement?.scrollTo(0, 0);
     }
 
+    setPersistence(view: PersistenceView): void {
+        setText('save-summary', view.summary);
+        const feedback = document.getElementById('save-feedback');
+        if (feedback) {
+            feedback.dataset.tone = view.tone;
+            feedback.textContent = view.message;
+        }
+        const [save, load, remove] = PERSISTENCE_ACTIONS.map((action) => this.button(action));
+        if (view.busy && !this.persistenceFocus) {
+            this.persistenceFocus = [save, load, remove].find((button) =>
+                button !== null && button === document.activeElement) ?? undefined;
+        }
+        if (save) save.disabled = !view.canSave;
+        if (load) load.disabled = !view.canLoad;
+        if (remove) remove.disabled = !view.canDelete;
+        if (!view.busy && this.persistenceFocus) {
+            const previous = this.persistenceFocus;
+            this.persistenceFocus = undefined;
+            if (document.activeElement === document.body || document.activeElement === previous) {
+                const next = previous.disabled ? save : previous;
+                if (next && !next.disabled) {
+                    next.focus({ preventScroll: true });
+                }
+            }
+        }
+    }
+
     private handleClick(event: MouseEvent): void {
         const target = event.target;
         if (!(target instanceof HTMLElement)) {
             return;
         }
         const button = target.closest('button');
-        if (!(button instanceof HTMLButtonElement) || !this.root.contains(button)) {
+        if (!(button instanceof HTMLButtonElement) || button.disabled || !this.root.contains(button)) {
             return;
         }
         if (button.id === 'inspector-toggle') {
@@ -278,7 +313,7 @@ export class DomHud {
         if (!action) {
             return;
         }
-        if (action !== 'apply-emotion' && action !== 'reset-emotion') {
+        if (action !== 'apply-emotion' && action !== 'reset-emotion' && !PERSISTENCE_ACTIONS.includes(action)) {
             button.blur();
         }
         switch (action) {
@@ -293,6 +328,15 @@ export class DomHud {
                 break;
             case 'reset':
                 this.handlers.reset();
+                break;
+            case 'save-village':
+                this.handlers.saveVillage();
+                break;
+            case 'load-village':
+                this.handlers.loadVillage();
+                break;
+            case 'delete-save':
+                this.handlers.deleteSave();
                 break;
             case 'reset-cam':
                 this.handlers.resetCamera();
@@ -369,7 +413,9 @@ export class DomHud {
             intensity: inspection.emotionalState.intensity,
             opinion: inspection.emotionalState.opinion
         };
+        this.appliedEmotion = applied;
         this.emotionalDraft = refreshEmotionalDraft(this.emotionalDraft, inspection.residentId, applied);
+        this.paintEmotionalChanges();
         const current = document.getElementById('emotion-current');
         if (current) {
             const opinion = inspection.emotionalState.opinion.length > 0
@@ -410,18 +456,28 @@ export class DomHud {
         }
         if (target.id === 'emotion-mood' && target instanceof HTMLSelectElement && isResidentMood(target.value)) {
             this.emotionalDraft = editEmotionalDraft(this.emotionalDraft, { mood: target.value });
-            return;
-        }
-        if (target.id === 'emotion-intensity' && target instanceof HTMLInputElement) {
+        } else if (target.id === 'emotion-intensity' && target instanceof HTMLInputElement) {
             const intensity = Number(target.value);
             if (Number.isSafeInteger(intensity) && intensity >= MOOD_INTENSITY_MIN && intensity <= MOOD_INTENSITY_MAX) {
                 this.emotionalDraft = editEmotionalDraft(this.emotionalDraft, { intensity });
                 setText('emotion-intensity-value', String(intensity));
             }
+        } else if (target.id === 'emotion-opinion' && target instanceof HTMLInputElement) {
+            this.emotionalDraft = editEmotionalDraft(this.emotionalDraft, { opinion: target.value });
+        } else {
             return;
         }
-        if (target.id === 'emotion-opinion' && target instanceof HTMLInputElement) {
-            this.emotionalDraft = editEmotionalDraft(this.emotionalDraft, { opinion: target.value });
+        this.paintEmotionalChanges();
+    }
+
+    private paintEmotionalChanges(): void {
+        const pending = this.emotionalDraft !== null && this.appliedEmotion !== null
+            && hasUnappliedEmotionalChanges(this.emotionalDraft, this.appliedEmotion);
+        this.button('apply-emotion')?.classList.toggle('has-unapplied-changes', pending);
+        const indicator = document.getElementById('emotion-unapplied');
+        const text = pending ? 'Unapplied changes' : '';
+        if (indicator && indicator.textContent !== text) {
+            indicator.textContent = text;
         }
     }
 
@@ -445,7 +501,9 @@ export class DomHud {
             return;
         }
         this.emotionalDraft = createEmotionalDraft(intent.residentId, intent.edit);
+        this.appliedEmotion = intent.edit;
         this.inspectorKey = '';
+        this.paintEmotionalChanges();
     }
 
     private resetEmotionalDraft(): void {
@@ -458,7 +516,9 @@ export class DomHud {
             return;
         }
         this.emotionalDraft = createEmotionalDraft(intent.residentId);
+        this.appliedEmotion = DEFAULT_EMOTIONAL_STATE;
         this.inspectorKey = '';
+        this.paintEmotionalChanges();
     }
 
     private togglePanel(panelId: string, button: HTMLButtonElement): void {

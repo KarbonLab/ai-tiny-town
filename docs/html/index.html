@@ -172,12 +172,13 @@ OLLAMA_MODEL=qwen2.5:3b</code></pre>
                     <tbody>
                         <tr><td>Presentation</td><td><code>src/game</code></td><td>Phaser rendering, camera, HUD, and player commands. No game rules.</td></tr>
                         <tr><td>Simulation</td><td><code>src/simulation</code></td><td>Authoritative clock, residents, navigation, schedules, encounters, and conversations.</td></tr>
+                        <tr><td>Browser persistence</td><td><code>src/game/persistence</code></td><td>One IndexedDB slot and the Save, Load, and Delete Save workflow.</td></tr>
                         <tr><td>Shared contracts</td><td><code>src/shared</code></td><td>Greeting and reply schema, personalities, and emotional-state validation.</td></tr>
                         <tr><td>Agent layer</td><td><code>src/agent</code></td><td>Provider interface, orchestrator, and host boundary for submitting replies.</td></tr>
                         <tr><td>Decision server</td><td><code>server</code></td><td>Loopback Node process that talks to Ollama and validates model text.</td></tr>
                     </tbody>
                 </table>
-                <p>A Node.js simulation backend and SQLite persistence are planned. They are not implemented. Until then the simulation runs in the browser because it has no Phaser, DOM, timer, or wall-clock dependencies.</p>
+                <p>The browser hosts the simulation. The simulation layer has no Phaser, DOM, timer, or wall-clock dependencies. The local Node server handles model inference.</p>
 
                 <h3>Runtime relationships</h3>
                 <div class="diagram" role="img" aria-label="Architecture diagram showing Phaser, World, DecisionOrchestrator, the Node decision server, and Ollama">
@@ -220,6 +221,12 @@ OLLAMA_MODEL=qwen2.5:3b</code></pre>
 
                 <h3>Authoritative state versus visual presentation</h3>
                 <p><code>World</code> owns positions, facing, activity, destinations, paths, logical presence, standing-slot reservations, encounters, conversations, emotional state, and the event log. <code>TownScene</code> reads frozen snapshots and conversation views. Character sprites may be interpolated between the previous and current simulation positions. That drawing is never written back. Speech bubbles, the inspector, and the journal are presentation. They do not change movement, schedules, or conversation eligibility.</p>
+
+                <h3 id="browser-local-checkpoint">Browser-local checkpoints (unreleased)</h3>
+                <p><strong>Save</strong> captures a detached checkpoint at the current simulation boundary. The versioned payload holds the clock and authoritative village state, including route progress, the retained journal, active conversations and their accepted drafts. Phaser objects, inspector drafts, and uncommitted provider responses stay outside the checkpoint.</p>
+                <p>The IndexedDB adapter keeps one slot per browser profile and origin. It compares the slot revision inside each write transaction and reports a conflict if another tab has changed it. <strong>Delete Save</strong> removes the checkpoint without resetting the current village. Reset keeps the slot, and refreshing starts the initial village with the slot available for explicit <strong>Load</strong>.</p>
+                <p>Load validates the schema and village compatibility revision before adopting a separate candidate world. It restores the saved tick, opens paused, and rebinds inference with a fresh runtime generation. Pending requests get new identities and keep their original deadlines. Accepted drafts and historical spoken events retain their original provenance. The restored host waits for <strong>Step</strong> or <strong>Play</strong> before sending new inference work.</p>
+                <p>Checkpoint compatibility covers the map, resident roster, schedules, and simulation rules. Browser permissions, quota, and site-data clearing affect the slot. The feature covers manual checkpoints within a browser profile and a bounded journal.</p>
             </section>
 
             <section id="structure">
@@ -276,7 +283,7 @@ OLLAMA_MODEL=qwen2.5:3b</code></pre>
                 </ol>
                 <p><code>submitGreeting</code> and <code>submitReply</code> are not called from inside <code>step()</code>. They belong between steps. <code>advance(n)</code> does not accept proposals between the internal steps.</p>
 
-                <p>A day is 5,760 ticks, or 9 minutes 36 seconds at 1x. The client clamps frame deltas to 250 ms so a suspended tab cannot process a large catch-up burst. A replay or future save format must record the seconds per tick alongside recorded inputs. The journal retains the latest 1,000 events, so a complete replay needs its own record.</p>
+                <p>A day is 5,760 ticks, or 9 minutes 36 seconds at 1x. The client clamps frame deltas to 250 ms so a suspended tab cannot process a large catch-up burst. The checkpoint stores the tick under a versioned simulation contract. The journal keeps its latest 1,000 events by default. A complete replay would need a separate record of inputs.</p>
                 <h3>Deterministic execution</h3>
                 <p>The simulation does not use <code>Date</code>, <code>performance</code>, timers, or <code>Math.random</code>. Pathfinding uses a fixed neighbour order. Encounter pairs follow the resident list. Conversation admission follows encounter id. Rules dialogue is a fixed table. A seeded generator is planned and is not implemented yet.</p>
                 <p>When Manual mode is idle and no social work is pending, <code>advance(ticks)</code> can move only the clock. Schedule mode, walking, encounters, pending requests, and active conversations still step every tick so <code>advance(n)</code> matches <code>n</code> calls to <code>step()</code>.</p>
@@ -328,7 +335,7 @@ OLLAMA_MODEL=qwen2.5:3b</code></pre>
                 <p><a href="../../src/shared/personalities.ts"><code>src/shared/personalities.ts</code></a> holds immutable profiles keyed by resident id: traits, speaking style, and interests. They colour Ollama wording and appear in the inspector. They do not change schedules, movement, or greeting permission.</p>
 
                 <h3>Emotional states and personal opinions</h3>
-                <p>Each resident has mutable World-owned emotional state: mood, intensity 0 to 100, and an optional single-line opinion of at most 160 characters. Default state is Neutral, intensity 0, and an empty opinion. The inspector can edit those values through <code>setEmotionalState</code> and <code>resetEmotionalState</code>. Moods do not change on their own. Greeting and reply requests snapshot both participants' emotional state when the request opens. A later edit does not rewrite an opened request or an accepted draft.</p>
+                <p>Each resident has mutable World-owned emotional state: mood, intensity 0 to 100, and an optional single-line opinion of at most 160 characters. Default state is Neutral, intensity 0, and an empty opinion. The inspector highlights <strong>Apply</strong> while an edit is pending. Apply commits the edit through <code>setEmotionalState</code>, and Save captures that applied state. Greeting and reply requests snapshot both participants' emotional state when the request opens. A later edit does not rewrite an opened request or an accepted draft.</p>
 
                 <h3>Conversation state machine</h3>
                 <p>A confirmed eligible encounter may start one conversation with two participants, a pinned logical location, and at most three spoken messages in order A, B, A. Phases are awaiting greeting, between turns, closing, completed, and interrupted. Speech stays visible for 15 ticks on the half-open interval <code>[T, T+15)</code>, with a 2-tick gap before the next line. An uninterrupted exchange therefore speaks at T, T+17, and T+34, and completes at T+49, where T is the applied greeting tick.</p>
@@ -369,7 +376,7 @@ OLLAMA_MODEL=qwen2.5:3b</code></pre>
                 <p>The orchestrator parses the reply again. The simulation checks session, request identity, speakers, place, deadline, and live eligibility again. A greeting proposal is spoken immediately when accepted. A reply proposal is stored as a draft. A missing, late, busy, or invalid proposal uses the same rules lines. A rejected proposal changes nothing.</p>
 
                 <h3>Deadlines, cancellation, and stale responses</h3>
-                <p>An external greeting deadline is 40 ticks after the opening tick: 4 seconds at 1x and 0.4 seconds at 10x. A reply window opens at the previous applied speech tick T, may be spoken at T+17, and has exclusive deadline T+17: 1.7 seconds at 1x. Reset starts a new session and rejects proposals from the previous session. Switching providers aborts old-provider work, discards buffered replies, invalidates unapplied reply drafts, preserves the original turn deadline, and reopens a reply with a fresh request id. A completion that arrives after abort is ignored.</p>
+                <p>An external greeting deadline is 40 ticks after the opening tick (4 seconds at 1x and 0.4 seconds at 10x). A reply window opens at the previous applied speech tick T, may be spoken at T+17, and has exclusive deadline T+17 (1.7 seconds at 1x). Reset and Load advance the decision generation and reject proposals from the previous one. Switching providers aborts old-provider work, drops buffered replies, and can reopen the current turn with a fresh request ID and its original deadline. A draft accepted before saving retains its turn after Load even if the provider changes. A completion that arrives after abort is ignored.</p>
 
                 <h3>Local and remote inference</h3>
                 <p>The decision server binds to <code>127.0.0.1:8787</code>. It reads <code>OLLAMA_BASE_URL</code> and <code>OLLAMA_MODEL</code>. One upstream generation runs at a time. A second request gets a busy response. The upstream timeout is 8 seconds. Closing the browser request aborts the Ollama call, and the concurrency slot stays held until that call settles. There is no CORS header and no public bind. A remote Ollama host can be reached through an optional SSH tunnel, as described in Getting started.</p>
@@ -527,7 +534,7 @@ npm run build</code></pre>
                 <h2>12. Current limitations and future direction</h2>
                 <h3>Current limitations</h3>
                 <ul>
-                    <li>Experimental preview with three residents, one village, and no save files.</li>
+                    <li>Experimental preview with three residents, one village, and one browser-local save slot.</li>
                     <li>Walking sprites can pass through each other.</li>
                     <li>Moods do not change on their own.</li>
                     <li>Conversation text is capped at 60 characters.</li>
@@ -541,14 +548,13 @@ npm run build</code></pre>
                 <ul>
                     <li>Persistent agent memory</li>
                     <li>Relationships that change over time</li>
-                    <li>Saved world state</li>
                     <li>LLM movement or schedule decisions</li>
                     <li>A backend simulation server or SQLite persistence</li>
                     <li>A recorded decision replay log</li>
                 </ul>
 
                 <h3>Future direction</h3>
-                <p>The public roadmap is in <a href="pages/roadmap.html">docs/ROADMAP.md</a>. The v0.1.1 release candidate adds speaker, occupational, and one-shot emotional animations. Planned work starts with persistent village state, individual relationships, and compact memories, followed by needs and motivations and village economy and player influence. More activity animations and recorded replay remain planned. A public playable web prototype is deferred. This guide does not add release dates or new roadmap commitments.</p>
+                <p>The public roadmap is in <a href="pages/roadmap.html">docs/ROADMAP.md</a>. The v0.1.1 prerelease adds speaker, occupational, and one-shot emotional animations. The unreleased browser-local persistence foundation supports future work on individual relationships and compact memories. Needs and motivations, the village economy, and player influence follow. More activity animations and recorded replay remain planned. A public playable web prototype is deferred.</p>
             </section>
 
             <section id="credits">
