@@ -4,6 +4,11 @@ All notable public changes to AI Tiny Town are recorded here.
 
 ## Unreleased
 
+- The browser and Windows launcher now check the decision protocol version.
+  The HUD distinguishes an outdated server from an unreachable server or
+  Ollama outage. Incompatible requests use the existing fallback until a
+  compatible bridge is available.
+
 - Added directed relationships and a read-only section in the resident
   inspector with signed scores and Wary, Neutral, or Warm bands.
 - Spoken replies can change how the listener feels toward the speaker.

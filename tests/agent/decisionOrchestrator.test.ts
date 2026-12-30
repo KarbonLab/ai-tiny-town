@@ -162,6 +162,12 @@ function hosted(world: World, provider: DecisionProvider, now = () => 0): Decisi
     return new DecisionOrchestrator(world, { provider, now });
 }
 
+
+function readyProvider(options?: ConstructorParameters<typeof HttpGreetingProvider>[0]): HttpGreetingProvider {
+    const provider = new HttpGreetingProvider(options);
+    provider.noteHealth({ status: 'ready', model: 'health-model' });
+    return provider;
+}
 describe('decision orchestration', () => {
     it('keeps the agent layer off Phaser and the simulated provider off the simulation', () => {
         const provider = agentSources['../../src/agent/DecisionProvider.ts'];
@@ -494,7 +500,7 @@ describe('decision orchestration', () => {
 
     it('submits an Ollama line through the host and keeps the model name from the response', async () => {
         const world = meeting();
-        const provider = new HttpGreetingProvider({
+        const provider = readyProvider({
             fetchImpl: async (_input, init) => {
                 const request = JSON.parse(String(init?.body)) as { requestId: string; kind?: string };
                 expect(String(_input)).toBe('/api/decisions');
@@ -510,7 +516,7 @@ describe('decision orchestration', () => {
                 }));
             }
         });
-        expect(provider.model).toBeNull();
+        expect(provider.model).toBe('health-model');
         const orchestrator = hosted(world, provider);
         advanceGreetingHost(world, orchestrator, { kind: 'frame', running: true, ticks: 0 });
         await wait(0);
@@ -531,7 +537,7 @@ describe('decision orchestration', () => {
 
     it('discards a mismatched or unusable Ollama reply and still uses the rules fallback', async () => {
         const mismatched = meeting();
-        const mismatchedHost = hosted(mismatched, new HttpGreetingProvider({
+        const mismatchedHost = hosted(mismatched, readyProvider({
             fetchImpl: async () => new Response(JSON.stringify({
                 ok: true,
                 requestId: 'greeting:other',
@@ -552,7 +558,7 @@ describe('decision orchestration', () => {
         })]);
 
         const invalid = meeting();
-        const invalidHost = hosted(invalid, new HttpGreetingProvider({
+        const invalidHost = hosted(invalid, readyProvider({
             fetchImpl: async (_input, init) => {
                 const request = JSON.parse(String(init?.body)) as { requestId: string };
                 return new Response(JSON.stringify({
@@ -571,6 +577,26 @@ describe('decision orchestration', () => {
         expect(spoken(invalid.events())).toEqual([]);
         advanceGreetingHost(invalid, invalidHost, { kind: 'frame', running: true, ticks: 40 });
         expect(spoken(invalid.events())).toEqual([expect.objectContaining({ source: 'fallback' })]);
+    });
+
+    it('suppresses network calls on a legacy bridge and commits neutral fallback on schedule', async () => {
+        const world = meeting();
+        let posts = 0;
+        const provider = new HttpGreetingProvider({ fetchImpl: async () => {
+            posts++;
+            throw new Error('The incompatible bridge must not be called.');
+        } });
+        provider.noteHealth({ status: 'legacy' });
+        const orchestrator = hosted(world, provider);
+        advanceGreetingHost(world, orchestrator, { kind: 'frame', running: true, ticks: 0 });
+        await wait(0);
+        advanceGreetingHost(world, orchestrator, { kind: 'frame', running: true, ticks: 40 });
+        advanceGreetingHost(world, orchestrator, { kind: 'frame', running: true, ticks: 17 });
+        expect(posts).toBe(0);
+        expect(spoken(world.events())[0]).toMatchObject({ source: 'fallback' });
+        expect(world.events().find(event => event.type === 'conversation_reply_spoken'))
+            .toMatchObject({ source: 'fallback', tone: 'neutral' });
+        expect(world.relationshipSnapshot()).toEqual([]);
     });
 
     it('runs an A/B/A model conversation and holds reply drafts until the due tick', async () => {

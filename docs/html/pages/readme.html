@@ -92,7 +92,7 @@
 </ul>
 <p>Oliver sows, Arthur hammers at a decorative anvil, and Clara offers goods. These animations illustrate existing scheduled activities. Farming, crafting, trading, and inventory mechanics are future work.</p>
 <p>The current speaker animates while their line is visible. Talk and emotional clips cover down, left, and right. When facing up, the resident keeps their facing and uses idle when eligible for the unsupported pose. Positive Happy and Angry moods can trigger one gesture per continuous mood. Finishing a gesture leaves the mood in place.</p>
-<p>Rules mode is the default and does not need a language model. The page still polls <code>/api/health</code> so the HUD can show whether the decision server is available. Simulated mode uses a fixed development line. Ollama mode asks a local decision server for each conversation line. If the model is late, missing, or returns invalid text, the simulation speaks a rules fallback and keeps going.</p>
+<p>Rules mode is the default and does not need a language model. The page polls <code>/api/health</code> to check decision protocol compatibility and Ollama availability. Simulated mode uses a fixed development line. Ollama mode asks a local decision server for each conversation line. If the model is late, missing, or returns invalid text, the simulation speaks a rules fallback and keeps going.</p>
 <p>Not implemented, and not part of this preview:</p>
 <ul>
 <li>Persistent agent memory</li>
@@ -228,6 +228,12 @@ OLLAMA_MODEL=qwen2.5:3b
 </tr>
 </tbody></table>
 <p>The first full start needs <code>npm ci</code> to have been run already.</p>
+<p>The full launcher checks the decision protocol before reusing a running
+server. An outdated server must be restarted from the current checkout.
+If the public launcher owns it, use <strong>stop-ai-town.bat</strong> and then
+<strong>start-ai-town.bat</strong>. If you started the decision server manually,
+stop that server in its terminal and rerun <code>npm run decisions</code>.
+The Rules-only launcher can still start the game without the bridge.</p>
 <h3 id="manual-start-on-windows-macos-or-linux">Manual start on Windows, macOS, or Linux</h3>
 <p>Rules mode:</p>
 <pre><code class="language-bash">npm ci
@@ -374,9 +380,21 @@ To inspect the proposed staged commit instead of the working tree:</p>
 </code></pre>
 <p>The installer does not replace an existing unrelated hook and does not change
 global Git configuration. Pushing remains a separate explicit step.</p>
-<p>Tests run in Node.js and do not need Phaser, a browser, or Ollama. See
+<p>Tests run in Node.js and do not need Phaser, a browser, or Ollama. The launcher
+regression test uses Windows PowerShell and is skipped on non-Windows runners. See
 <a href="contributing.html"><code>CONTRIBUTING.md</code></a> for the full contributor check list.</p>
 <h2 id="troubleshooting">Troubleshooting</h2>
+<h3 id="decision-server-status">Decision server status</h3>
+<ul>
+<li><strong>Ollama ready</strong> means the server reports the expected decision protocol and Ollama is reachable.</li>
+<li><strong>Ollama unavailable</strong> means the protocol matches but Ollama is unreachable.</li>
+<li><strong>Decision server outdated — restart required.</strong> means the protocol is missing or different. Restart the decision server from the current checkout after updating code that changes the contracts.</li>
+<li><strong>Decision server unreachable</strong> means the health request failed. Check that the server is running and that the development proxy can reach it.</li>
+<li><strong>Decision server health invalid</strong> means the bridge returned a malformed health payload.</li>
+</ul>
+<p>The game keeps simulating and uses its existing deterministic fallback while
+Ollama requests are blocked. The next successful health poll restores Ollama
+requests automatically once the server and model are available.</p>
 <p><strong>The page opens, but nobody uses a model.</strong>
 Rules mode is the default. Click <strong>Ollama</strong> after the decision server is running.</p>
 <p><strong>Ollama is down or unreachable.</strong>

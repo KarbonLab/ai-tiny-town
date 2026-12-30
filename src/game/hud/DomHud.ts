@@ -19,6 +19,7 @@ import {
     refreshEmotionalDraft,
     type EmotionalDraft
 } from '../characters/emotionalEditor';
+import type { DecisionHealthStatus } from '../../agent/HttpGreetingProvider';
 import { TIMELINE_COLORS, type ResidentInspection } from '../characters/residentInspector';
 import type { PersistenceView } from '../persistence/PersistenceControls';
 
@@ -80,6 +81,25 @@ export interface HudInspectorState {
  * HTML development chrome around the Phaser canvas.
  * It paints from snapshots and diagnostics; it does not own simulation state.
  */
+export function formatProviderStatus(diagnostics: DecisionDiagnostics, status: DecisionHealthStatus): string {
+    const line = formatDecisionDiagnostics(diagnostics);
+    const outdated = status === 'legacy' || status === 'incompatible';
+    if (outdated) {
+        return `${line} · Decision server outdated — restart required.`;
+    }
+    if (diagnostics.providerId !== OLLAMA_PROVIDER_ID) {
+        return line;
+    }
+    const labels = {
+        checking: 'checking',
+        ready: 'ready',
+        'ollama-unavailable': 'unavailable',
+        unreachable: 'decision server unreachable',
+        invalid: 'decision server health invalid'
+    };
+    return line.replace(/^Ollama/, `Ollama ${labels[status]}`);
+}
+
 export class DomHud {
     private readonly root: HTMLElement;
     private clockKey = '';
@@ -148,9 +168,8 @@ export class DomHud {
         }
     }
 
-    setProvider(diagnostics: DecisionDiagnostics, ollamaStatus: string): void {
-        const line = formatDecisionDiagnostics(diagnostics);
-        const text = diagnostics.providerId === OLLAMA_PROVIDER_ID ? line.replace(/^Ollama/, `Ollama ${ollamaStatus}`) : line;
+    setProvider(diagnostics: DecisionDiagnostics, ollamaStatus: DecisionHealthStatus): void {
+        const text = formatProviderStatus(diagnostics, ollamaStatus);
         const key = `${text}|${diagnostics.providerId}`;
         if (key === this.providerKey) {
             return;

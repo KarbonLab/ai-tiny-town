@@ -256,9 +256,47 @@ function Test-DecisionHealth {
     }
 }
 
+function Get-DecisionProtocolVersion {
+    $contract = Get-Content -Raw -LiteralPath (Join-Path $Root 'src/shared/decisions.ts')
+    if ($contract -notmatch '(?m)^export const DECISION_PROTOCOL_VERSION = ([1-9][0-9]*);\r?$') {
+        throw 'Could not read the expected decision protocol version from src/shared/decisions.ts.'
+    }
+    return [int]$Matches[1]
+}
+
+function Get-DecisionProtocolStatus($Health) {
+    if ($null -eq $Health) {
+        return 'unreachable'
+    }
+    if ($Health.ok -isnot [bool] -or -not $Health.ok -or $Health.providerId -cne 'ollama' -or
+        $Health.model -isnot [string] -or (-not $Health.model) -or
+        $Health.ollama -cnotin @('reachable', 'unreachable')) {
+        return 'invalid'
+    }
+    if (-not $Health.PSObject.Properties['protocolVersion']) {
+        return 'legacy'
+    }
+    $version = $Health.protocolVersion
+    if (($version -isnot [int] -and $version -isnot [long]) -or $version -lt 1) {
+        return 'invalid'
+    }
+    if ($version -ne (Get-DecisionProtocolVersion)) {
+        return 'incompatible'
+    }
+    return 'compatible'
+}
+
+function Get-DecisionRestartHint {
+    return 'Decision server outdated - restart required. If this checkout launched it, run stop-ai-town.bat then start-ai-town.bat. For a manually started server, stop its terminal and rerun npm run decisions in this checkout.'
+}
+
 function Test-DecisionSettings($Health) {
-    if (-not $Health -or $Health.ok -ne $true) {
-        return $false
+    $protocol = Get-DecisionProtocolStatus $Health
+    if ($protocol -in @('legacy', 'incompatible')) {
+        throw (Get-DecisionRestartHint)
+    }
+    if ($protocol -ne 'compatible') {
+        throw 'Decision server health response is invalid or unreachable. Verify the running server before starting another one.'
     }
     $runningModel = [string]$Health.model
     $runningUrl = Normalize-Url ([string]$Health.ollamaBaseUrl)
@@ -750,7 +788,7 @@ function Start-Tunnel($Owned) {
 function Start-Decisions($Owned) {
     Sync-Owned $Owned
     $health = Test-DecisionHealth
-    if ($health -and $health.ok -eq $true) {
+    if ($null -ne $health) {
         Test-DecisionSettings $health | Out-Null
         Write-Step "Decision server is already running on 127.0.0.1:$DecisionPort with model $ModelName at $OllamaBase."
         return $health
@@ -843,7 +881,7 @@ function Invoke-Start {
     $owned = Repair-OwnedState
 
     $existingHealth = Test-DecisionHealth
-    if ($existingHealth -and $existingHealth.ok -eq $true) {
+    if ($null -ne $existingHealth) {
         Test-DecisionSettings $existingHealth | Out-Null
     }
 
@@ -962,8 +1000,13 @@ function Invoke-Status {
     }
 
     $health = Test-DecisionHealth
-    if ($health -and $health.ok -eq $true) {
-        Write-Step "Decision server: up (Ollama $($health.ollama), model $($health.model), endpoint $($health.ollamaBaseUrl))"
+    $protocol = Get-DecisionProtocolStatus $health
+    if ($protocol -eq 'compatible') {
+        Write-Step "Decision server: compatible (protocol $($health.protocolVersion), Ollama $($health.ollama), model $($health.model), endpoint $($health.ollamaBaseUrl))"
+    } elseif ($protocol -in @('legacy', 'incompatible')) {
+        Write-Fail (Get-DecisionRestartHint)
+    } elseif ($protocol -eq 'invalid') {
+        Write-Fail 'Decision server: invalid health response.'
     } elseif (Test-PortOpen $DecisionPort) {
         Write-Step "Decision server: port $DecisionPort is open, but /api/health failed"
     } else {

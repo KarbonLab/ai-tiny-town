@@ -1,6 +1,9 @@
 import type { EmotionalState } from './emotions';
 import type { PersonalitySnapshot } from './personalities';
 
+/** Bump for incompatible changes to decision requests or responses. Independent of saves and releases. */
+export const DECISION_PROTOCOL_VERSION = 1;
+
 /** Inclusive upper limit accepted by the decision bridge. */
 export const MAX_DECISION_SESSION_ID = 1_000_000_000;
 

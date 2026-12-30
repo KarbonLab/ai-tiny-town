@@ -1,5 +1,5 @@
 import { Scene } from 'phaser';
-import { HttpGreetingProvider } from '../../agent/HttpGreetingProvider';
+import { HttpGreetingProvider, readDecisionHealth, type DecisionHealth, type DecisionHealthStatus } from '../../agent/HttpGreetingProvider';
 import { SimulatedGreetingProvider } from '../../agent/SimulatedGreetingProvider';
 import { DEFAULT_EMOTIONAL_STATE } from '../../shared/emotions';
 import { formatJournal, type JournalNames } from '../journal/formatJournal';
@@ -48,7 +48,7 @@ export class TownScene extends Scene {
     private journalSequence = -1;
     private readonly simulatedProvider = new SimulatedGreetingProvider();
     private readonly httpProvider = new HttpGreetingProvider();
-    private ollamaStatus: 'checking' | 'up' | 'unreachable' | 'down' = 'checking';
+    private ollamaStatus: DecisionHealthStatus = 'checking';
     private nextHealthAt = 0;
     private healthInFlight = false;
     private healthAbort?: AbortController;
@@ -125,7 +125,7 @@ export class TownScene extends Scene {
         this.activitiesVisible = false;
         this.healthInFlight = false;
         this.nextHealthAt = 0;
-        this.ollamaStatus = 'checking';
+        this.setDecisionHealth({ status: 'checking' });
         this.events.once('shutdown', () => this.releaseHud());
 
         let mapJson: unknown;
@@ -382,25 +382,22 @@ export class TownScene extends Scene {
         const controller = new AbortController();
         this.healthAbort = controller;
         const timer = window.setTimeout(() => controller.abort(), 1500);
-        void fetch('/api/health', { headers: { accept: 'application/json' }, signal: controller.signal })
+        const apply = (health: DecisionHealth) => {
+            if (this.healthAbort === controller) {
+                this.setDecisionHealth(health);
+            }
+        };
+        void fetch('/api/health', { cache: 'no-store', headers: { accept: 'application/json' }, signal: controller.signal })
             .then(async (response) => {
                 if (!response.ok) {
-                    this.ollamaStatus = 'down';
+                    apply({ status: 'unreachable' });
                     return;
                 }
-                const body: unknown = await response.json();
-                if (!body || typeof body !== 'object' || Array.isArray(body)) {
-                    this.ollamaStatus = 'down';
-                    return;
-                }
-                const record = body as { ollama?: unknown; model?: unknown };
-                this.ollamaStatus = record.ollama === 'reachable' ? 'up' : 'unreachable';
-                if (typeof record.model === 'string') {
-                    this.httpProvider.noteModel(record.model);
-                }
+                const body: unknown = await response.json().catch(() => null);
+                apply(readDecisionHealth(body));
             })
             .catch(() => {
-                this.ollamaStatus = 'down';
+                apply({ status: 'unreachable' });
             })
             .finally(() => {
                 window.clearTimeout(timer);
@@ -410,6 +407,11 @@ export class TownScene extends Scene {
                     this.paintDecisions();
                 }
             });
+    }
+
+    private setDecisionHealth(health: DecisionHealth): void {
+        this.ollamaStatus = health.status;
+        this.httpProvider.noteHealth(health);
     }
 
     private releaseHud(): void {
