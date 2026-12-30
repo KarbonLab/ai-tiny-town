@@ -57,12 +57,17 @@ function describe(event: SimulationEvent, names: JournalNames): string {
             return `${names.resident(event.actorId)} to ${names.resident(event.targetId)} (${greetingSourceLabel(event)}): "${event.text}"`;
         case 'conversation_started':
             return `${pair(event.participantIds, names)} started talking at ${names.place(event.locationId)}`;
-        case 'conversation_reply_spoken':
-            return `${names.resident(event.actorId)} to ${names.resident(event.targetId)} (${replySourceLabel(event)}): "${event.text}"`;
+        case 'conversation_reply_spoken': {
+            const tone = event.tone;
+            const label = tone ? `${replySourceLabel(event)} · ${tone[0].toUpperCase()}${tone.slice(1)}` : replySourceLabel(event);
+            return `${names.resident(event.actorId)} replied to ${names.resident(event.targetId)} (${label}): "${event.text}"`;
+        }
         case 'conversation_completed':
             return `${pair(event.participantIds, names)} finished talking at ${names.place(event.locationId)}`;
         case 'conversation_interrupted':
             return `${pair(event.participantIds, names)} stopped talking at ${names.place(event.locationId)}`;
+        case 'relationship_changed':
+            return `Relationship from ${names.resident(event.fromId)} toward ${names.resident(event.toId)}: ${signedScore(event.previousScore)} → ${signedScore(event.score)} (change ${signedScore(event.score - event.previousScore)})`;
         case 'emotional_state_changed':
             return emotionalChange(event, names);
         default: {
@@ -74,18 +79,22 @@ function describe(event: SimulationEvent, names: JournalNames): string {
 
 function replySourceLabel(event: { readonly source: 'rules' | 'model' | 'fallback'; readonly providerId: string }): string {
     if (event.source === 'rules') {
-        return 'rules reply';
+        return 'Rules';
     }
     if (event.source === 'fallback') {
-        return 'fallback reply';
+        return 'Fallback';
     }
     if (event.providerId === SIMULATED_PROVIDER_ID) {
-        return 'simulated reply';
+        return 'Simulated';
     }
     if (event.providerId === OLLAMA_PROVIDER_ID) {
-        return 'ollama reply';
+        return 'Ollama';
     }
-    return 'model reply';
+    return 'Model';
+}
+
+function signedScore(score: number): string {
+    return score > 0 ? `+${score}` : String(score);
 }
 
 function greetingSourceLabel(event: { readonly source: 'rules' | 'model' | 'fallback'; readonly providerId: string }): string {

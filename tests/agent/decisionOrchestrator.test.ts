@@ -201,6 +201,7 @@ describe('decision orchestration', () => {
                 time: '08:01:00',
                 locationId: 'inn',
                 locationName: 'inn',
+                actorAffinity: 'neutral' as const,
                 actor: {
                     id: 'farmer',
                     name: 'Oliver',
@@ -504,7 +505,7 @@ describe('decision orchestration', () => {
                     providerId: 'ollama',
                     model: 'qwen2.5:3b',
                     reply: request.kind === 'reply'
-                        ? { action: 'reply', text: 'Busy today.' }
+                        ? { action: 'reply', tone: 'neutral', text: 'Busy today.' }
                         : { action: 'greet', text: 'Good morning, Arthur!' }
                 }));
             }
@@ -586,7 +587,7 @@ describe('decision orchestration', () => {
         advanceGreetingHost(world, orchestrator, { kind: 'frame', running: true, ticks: 0 });
         expect(provider.calls).toHaveLength(2);
         expect(provider.calls[1]).toMatchObject({ kind: 'reply', turn: 2 });
-        provider.resolveNext({ status: 'success', reply: { action: 'reply', text: 'Busy. Three horseshoes left.' } });
+        provider.resolveNext({ status: 'success', reply: { action: 'reply', tone: 'neutral', text: 'Busy. Three horseshoes left.' } });
         await flush();
         advanceGreetingHost(world, orchestrator, { kind: 'resume' });
         expect(world.acceptedReplyDrafts()).toEqual([expect.objectContaining({ text: 'Busy. Three horseshoes left.' })]);
@@ -601,7 +602,7 @@ describe('decision orchestration', () => {
         });
         expect(provider.calls).toHaveLength(3);
         expect(provider.calls[2]).toMatchObject({ kind: 'reply', turn: 3 });
-        provider.resolveNext({ status: 'success', reply: { action: 'reply', text: 'Sounds like a long day ahead!' } });
+        provider.resolveNext({ status: 'success', reply: { action: 'reply', tone: 'neutral', text: 'Sounds like a long day ahead!' } });
         await flush();
         advanceGreetingHost(world, orchestrator, { kind: 'frame', running: true, ticks: 17 });
         expect(world.events().filter((event) => event.type === 'conversation_reply_spoken').map((event) =>
@@ -621,7 +622,7 @@ describe('decision orchestration', () => {
         expect(first.calls).toHaveLength(2);
         expect(orchestrator.diagnostics().inFlight).toBe(1);
         advanceGreetingHost(world, orchestrator, { kind: 'frame', running: false, ticks: 0 });
-        first.resolveNext({ status: 'success', reply: { action: 'reply', text: 'Held while paused.' } });
+        first.resolveNext({ status: 'success', reply: { action: 'reply', tone: 'neutral', text: 'Held while paused.' } });
         await flush();
         expect(orchestrator.diagnostics().buffered).toBe(1);
         expect(world.acceptedReplyDrafts()).toEqual([]);
@@ -641,11 +642,11 @@ describe('decision orchestration', () => {
         host.useProvider(newProvider);
         expect(switching.replyRequests()[0]?.requestId).not.toBe(original?.requestId);
         expect(switching.replyRequests()[0]?.deadlineTick).toBe(original?.deadlineTick);
-        oldProvider.resolveNext({ status: 'success', reply: { action: 'reply', text: 'From the old provider.' } });
+        oldProvider.resolveNext({ status: 'success', reply: { action: 'reply', tone: 'neutral', text: 'From the old provider.' } });
         await flush();
         advanceGreetingHost(switching, host, { kind: 'resume' });
         expect(switching.acceptedReplyDrafts()).toEqual([]);
-        newProvider.resolveNext({ status: 'success', reply: { action: 'reply', text: 'From the new provider.' } });
+        newProvider.resolveNext({ status: 'success', reply: { action: 'reply', tone: 'neutral', text: 'From the new provider.' } });
         await flush();
         advanceGreetingHost(switching, host, { kind: 'resume' });
         expect(switching.acceptedReplyDrafts()).toEqual([expect.objectContaining({ text: 'From the new provider.' })]);
@@ -660,10 +661,11 @@ describe('decision orchestration', () => {
         advanceGreetingHost(leaving, leaveHost, { kind: 'frame', running: true, ticks: 0 });
         expect(leaving.goTo('blacksmith', 'gate').ok).toBe(true);
         advanceGreetingHost(leaving, leaveHost, { kind: 'frame', running: true, ticks: 1 });
-        leaveProvider.resolveNext({ status: 'success', reply: { action: 'reply', text: 'Too late to speak.' } });
+        leaveProvider.resolveNext({ status: 'success', reply: { action: 'reply', tone: 'unpleasant', text: 'Too late to speak.' } });
         await flush();
         advanceGreetingHost(leaving, leaveHost, { kind: 'resume' });
         expect(leaving.acceptedReplyDrafts()).toEqual([]);
+        expect(leaving.relationshipSnapshot()).toEqual([]);
         expect(leaving.events().some((event) => event.type === 'conversation_reply_spoken')).toBe(false);
     });
 
@@ -678,7 +680,7 @@ describe('decision orchestration', () => {
         advanceGreetingHost(bufferedWorld, bufferedHost, { kind: 'resume' });
         advanceGreetingHost(bufferedWorld, bufferedHost, { kind: 'frame', running: true, ticks: 0 });
         const bufferedOriginal = bufferedWorld.replyRequests()[0];
-        bufferedOld.resolveNext({ status: 'success', reply: { action: 'reply', text: 'Buffered old reply.' } });
+        bufferedOld.resolveNext({ status: 'success', reply: { action: 'reply', tone: 'neutral', text: 'Buffered old reply.' } });
         await flush();
         expect(bufferedHost.diagnostics().buffered).toBe(1);
         bufferedHost.useProvider(bufferedNew);
@@ -688,7 +690,7 @@ describe('decision orchestration', () => {
         expect(bufferedWorld.replyRequests()[0]?.openingTick).toBe(bufferedOriginal?.openingTick);
         advanceGreetingHost(bufferedWorld, bufferedHost, { kind: 'resume' });
         expect(bufferedWorld.acceptedReplyDrafts()).toEqual([]);
-        bufferedNew.resolveNext({ status: 'success', reply: { action: 'reply', text: 'Buffered new reply.' } });
+        bufferedNew.resolveNext({ status: 'success', reply: { action: 'reply', tone: 'neutral', text: 'Buffered new reply.' } });
         await flush();
         advanceGreetingHost(bufferedWorld, bufferedHost, { kind: 'resume' });
         expect(bufferedWorld.acceptedReplyDrafts()).toEqual([expect.objectContaining({ text: 'Buffered new reply.' })]);
@@ -703,7 +705,7 @@ describe('decision orchestration', () => {
         advanceGreetingHost(draftWorld, draftHost, { kind: 'resume' });
         advanceGreetingHost(draftWorld, draftHost, { kind: 'frame', running: true, ticks: 0 });
         const draftOriginal = draftWorld.replyRequests()[0];
-        draftOld.resolveNext({ status: 'success', reply: { action: 'reply', text: 'Accepted old draft.' } });
+        draftOld.resolveNext({ status: 'success', reply: { action: 'reply', tone: 'neutral', text: 'Accepted old draft.' } });
         await flush();
         advanceGreetingHost(draftWorld, draftHost, { kind: 'resume' });
         expect(draftWorld.acceptedReplyDrafts()).toEqual([expect.objectContaining({ text: 'Accepted old draft.' })]);
@@ -711,7 +713,7 @@ describe('decision orchestration', () => {
         expect(draftWorld.acceptedReplyDrafts()).toEqual([]);
         expect(draftWorld.replyRequests()[0]?.requestId).not.toBe(draftOriginal?.requestId);
         expect(draftWorld.replyRequests()[0]?.deadlineTick).toBe(draftOriginal?.deadlineTick);
-        draftNew.resolveNext({ status: 'success', reply: { action: 'reply', text: 'Accepted new draft.' } });
+        draftNew.resolveNext({ status: 'success', reply: { action: 'reply', tone: 'neutral', text: 'Accepted new draft.' } });
         await flush();
         advanceGreetingHost(draftWorld, draftHost, { kind: 'resume' });
         expect(draftWorld.acceptedReplyDrafts()).toEqual([expect.objectContaining({ text: 'Accepted new draft.' })]);

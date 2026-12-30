@@ -165,7 +165,9 @@ export function createDecisionHandler(options: DecisionHandlerOptions): Decision
                 requestId: decision.request.requestId,
                 providerId: 'ollama',
                 model: options.config.model,
-                reply: { action: decision.request.kind === 'reply' ? 'reply' : 'greet', text: outcome.text }
+                reply: outcome.tone === undefined
+                    ? { action: 'greet', text: outcome.text }
+                    : { action: 'reply', text: outcome.text, tone: outcome.tone }
             });
         } catch {
             if (clientClosed || res.writableEnded) {
@@ -192,7 +194,7 @@ export async function requestOllamaGreeting(
     config: OllamaConfig,
     request: DecisionRequest,
     signal: AbortSignal
-): Promise<{ ok: true; text: string } | { ok: false; reason: 'invalid' | 'oversized' | 'upstream' }> {
+): Promise<ReturnType<typeof readModelDecision> | { ok: false; reason: 'upstream' }> {
     const prompt = decisionPrompt(request);
     const response = await fetchImpl(ollamaEndpoint(config.baseUrl, '/api/chat'), {
         method: 'POST',

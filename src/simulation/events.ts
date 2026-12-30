@@ -1,3 +1,4 @@
+import type { ReplyTone } from '../shared/decisions';
 import type { ResidentMood } from '../shared/emotions';
 import type { ConversationInterruptionReason } from './conversations';
 import type { EncounterClassification } from './encounters';
@@ -120,6 +121,7 @@ type SimulationEventBody =
     }
     | {
         readonly type: 'conversation_reply_spoken';
+        readonly tone: ReplyTone | null;
         readonly conversationId: number;
         readonly encounterId: number;
         readonly turn: 2 | 3;
@@ -153,6 +155,14 @@ type SimulationEventBody =
         readonly locationId: string;
         readonly reason: ConversationInterruptionReason;
         readonly spokenCount: number;
+    }
+    | {
+        readonly type: 'relationship_changed';
+        readonly fromId: string;
+        readonly toId: string;
+        readonly previousScore: number;
+        readonly score: number;
+        readonly spokenEventId: number;
     }
     | {
         readonly type: 'emotional_state_changed';
@@ -191,7 +201,7 @@ export class EventHistory {
         this.limit = limit;
     }
 
-    record(tick: number, input: SimulationEventInput): void {
+    record(tick: number, input: SimulationEventInput): number {
         const relatedIds = input.relatedIds !== undefined && input.relatedIds.length > 0
             ? Object.freeze(input.relatedIds.slice())
             : NO_RELATIONS;
@@ -206,6 +216,7 @@ export class EventHistory {
         if (this.items.length > this.limit) {
             this.items.shift();
         }
+        return event.id;
     }
 
     /** Frozen chronological copy. Later records do not change an entry already stored. */

@@ -90,7 +90,7 @@ export class SimulatedGreetingProvider implements DecisionProvider {
         if (request.kind === 'reply') {
             return {
                 status: 'success',
-                reply: { action: 'reply', text: simulatedReplyText(request.context.target.name, request.turn) }
+                reply: { action: 'reply', text: simulatedReplyText(request.context.target.name, request.turn), tone: 'friendly' }
             };
         }
         return {

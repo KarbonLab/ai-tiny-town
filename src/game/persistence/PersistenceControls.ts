@@ -1,6 +1,6 @@
 import {
     decodeWorldCheckpoint, encodeWorldCheckpoint, IncompatibleCheckpointError, InvalidCheckpointError,
-    type WorldCheckpoint
+    type ReadableWorldCheckpoint, type WorldCheckpoint
 } from '../../simulation/checkpointSchema';
 import { formatTime, timeAtTick } from '../../simulation/SimulationClock';
 import { SaveStorageError, type SaveSlot, type SaveSlotSnapshot } from './IndexedDbSaveSlot';
@@ -9,7 +9,7 @@ export type RestorePresentation = 'restored' | 'presentation-failed';
 
 interface PersistenceHost {
     exportCheckpoint(): WorldCheckpoint;
-    restoreCheckpoint(checkpoint: WorldCheckpoint): RestorePresentation;
+    restoreCheckpoint(checkpoint: ReadableWorldCheckpoint): RestorePresentation;
 }
 
 export interface PersistenceView {
@@ -40,6 +40,7 @@ function storageMessage(error: SaveStorageError, action: string): string {
 /** Coordinates one active HUD operation. The storage adapter owns the cross-tab transaction. */
 export class PersistenceControls {
     private observed?: SaveSlotSnapshot;
+    private legacySlot = false;
     private summary = 'Checking for a saved village…';
     private message = '';
     private tone: PersistenceView['tone'] = 'status';
@@ -67,7 +68,10 @@ export class PersistenceControls {
             if (!current) {
                 return;
             }
-            if (current.saved !== null && !this.confirm('Overwrite the existing village save?')) {
+            const overwriteMessage = this.legacySlot
+                ? 'Upgrade the existing village save? Older builds cannot load the upgraded save.'
+                : 'Overwrite the existing village save?';
+            if (current.saved !== null && !this.confirm(overwriteMessage)) {
                 this.feedback('Save cancelled.');
                 return;
             }
@@ -75,6 +79,7 @@ export class PersistenceControls {
             const checkpoint = this.host.exportCheckpoint();
             const savedAt = this.now();
             this.observed = await this.slot.write(current.revision, { checkpoint: encodeWorldCheckpoint(checkpoint), savedAt });
+            this.legacySlot = false;
             this.summary = savedSummary(checkpoint, savedAt);
             this.feedback('Village saved.');
         });
@@ -132,8 +137,9 @@ export class PersistenceControls {
         this.disposed = true;
     }
 
-    private observe(current: SaveSlotSnapshot): WorldCheckpoint | undefined {
+    private observe(current: SaveSlotSnapshot): ReadableWorldCheckpoint | undefined {
         this.observed = current;
+        this.legacySlot = false;
         if (current.saved === null) {
             this.summary = 'No saved village.';
             return;
@@ -147,6 +153,7 @@ export class PersistenceControls {
         }
         try {
             const checkpoint = decodeWorldCheckpoint(value.checkpoint);
+            this.legacySlot = checkpoint.schemaVersion === 1;
             this.summary = savedSummary(checkpoint, value.savedAt);
             return checkpoint;
         } catch (error) {
@@ -209,8 +216,8 @@ export class PersistenceControls {
     }
 }
 
-function savedSummary(checkpoint: WorldCheckpoint, savedAt: number): string {
+function savedSummary(checkpoint: ReadableWorldCheckpoint, savedAt: number): string {
     const time = timeAtTick(checkpoint.world.tick);
     const localDate = new Date(savedAt).toLocaleString();
-    return `Saved Day ${time.day} ${formatTime(time)} · Tick ${checkpoint.world.tick} · ${localDate}`;
+    return `Saved Day ${time.day} ${formatTime(time)} · Tick ${checkpoint.world.tick} · ${localDate}${checkpoint.schemaVersion === 1 ? ' · Legacy save (relationships start neutral)' : ''}`;
 }

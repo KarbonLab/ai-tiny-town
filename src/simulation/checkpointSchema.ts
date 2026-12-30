@@ -1,4 +1,4 @@
-import { parseConversationReply, parseGreetingReply } from '../shared/decisions';
+import { parseConversationReply, parseGreetingReply, RELATIONSHIP_BANDS, REPLY_TONES } from '../shared/decisions';
 import { parseEmotionalEdit, RESIDENT_MOODS } from '../shared/emotions';
 import { FACING_DIRECTIONS } from './characters';
 import { CONVERSATION_ACTIVE_PHASES, CONVERSATION_INTERRUPTION_REASONS } from './conversations';
@@ -8,7 +8,7 @@ import { SCHEDULE_ACTIVITY_TYPES } from './schedules';
 import { MAX_REPRESENTABLE_TICK } from './SimulationClock';
 
 export const CHECKPOINT_FORMAT = 'ai-tiny-town-world';
-export const CHECKPOINT_VERSION = 1;
+export const CHECKPOINT_VERSION = 2;
 export const MAX_CHECKPOINT_BYTES = 4 * 1024 * 1024;
 
 export class InvalidCheckpointError extends Error {}
@@ -128,13 +128,14 @@ const contact = record({
     encounterId: nullable(serial), residentIds: pair(id), phase: choice('pending', 'active'),
     ticks: serial, classification: nullable(classification), locationId: nullable(id)
 });
-const line = record({ turn, speakerId: id, listenerId: id, text, source, spokenTick: tick });
-const conversation = record({
+const lineFields = { turn, speakerId: id, listenerId: id, text, source, spokenTick: tick };
+const line = record(lineFields);
+const conversationFields = {
     conversationId: serial, encounterId: serial, participantIds: pair(id), locationId: id,
     phase: choice(...CONVERSATION_ACTIVE_PHASES), transcript: list(line), greetingTick: nullable(tick),
     nextDueTick: nullable(count), completionTick: nullable(count), requestId: nullable(id),
     replyRequestId: nullable(id), usesRulesReplies: bool, openingTick: tick
-});
+};
 const participant = record({
     id, name: text, occupation: text, activity: text,
     personality: record({ traits: list(text), speakingStyle: list(text), interests: list(text) }),
@@ -148,15 +149,17 @@ const requestFields = {
     locationId: id, openingTick: tick, deadlineTick: count
 };
 const greetingRequest = record({ kind: choice('greeting'), ...requestFields, context: record(contextFields) });
-const replyRequest = record({
+const replyRequestFields = {
     kind: choice('reply'), ...requestFields, conversationId: serial, turn: replyTurn, earliestSpeechTick: count,
-    context: record({
-        ...contextFields,
-        transcript: list(record({ turn, speakerId: id, speakerName: text, listenerId: id, text }))
-    })
-});
+};
+const replyContextFields = {
+    ...contextFields,
+    transcript: list(record({ turn, speakerId: id, speakerName: text, listenerId: id, text }))
+};
 const providerFields = { providerId: text, model: nullable(text) };
-const draft = record({ text, ...providerFields, acceptedTick: tick });
+const draftFields = { text, ...providerFields, acceptedTick: tick };
+const tone = choice(...REPLY_TONES);
+const actorAffinity = choice(...RELATIONSHIP_BANDS);
 const eventFields = { id: serial, tick, relatedIds: list(id) };
 const locationEvent = { actorId: id, locationId: id };
 const scheduleEvent = { actorId: id, locationId: nullable(id), scheduleEntryId: nullable(text) };
@@ -187,11 +190,14 @@ const eventReaders = {
     encounter_updated: eventRecord('encounter_updated', { ...encounterEvent, previousClassification: classification }),
     encounter_ended: eventRecord('encounter_ended', encounterEvent),
     greeting_spoken: eventRecord('greeting_spoken', { ...speechEvent, turn: choice(1) }),
-    conversation_reply_spoken: eventRecord('conversation_reply_spoken', { ...speechEvent, turn: replyTurn }),
+    conversation_reply_spoken: eventRecord('conversation_reply_spoken', { ...speechEvent, turn: replyTurn, tone: nullable(tone) }),
     conversation_started: eventRecord('conversation_started', conversationEvent),
     conversation_completed: eventRecord('conversation_completed', { ...conversationEvent, spokenCount: choice(3) }),
     conversation_interrupted: eventRecord('conversation_interrupted', {
         ...conversationEvent, spokenCount: choice(0, 1, 2, 3), reason: choice(...CONVERSATION_INTERRUPTION_REASONS)
+    }),
+    relationship_changed: eventRecord('relationship_changed', {
+        fromId: id, toId: id, previousScore: integer(-10, 10), score: integer(-10, 10), spokenEventId: serial
     }),
     emotional_state_changed: eventRecord('emotional_state_changed', {
         actorId: id, mood, intensity: integer(0, 100), opinion: text,
@@ -205,15 +211,42 @@ const event: Reader<SimulationEvent> = (value, path) => {
     return eventReaders[type as SimulationEvent['type']](value, path);
 };
 
-const world = record({
+const worldFields = {
     tick, mode: choice('manual', 'demo', 'schedule'), greetingMode: choice(...GREETING_MODES),
     decisionSession: serial, residents: list(resident),
     emotions: list(record({ residentId: id, state: emotionalState })),
     contacts: list(contact), consumedEncounterIds: list(serial),
-    conversations: list(conversation), greetingRequests: list(greetingRequest),
-    replies: list(record({ request: replyRequest, draft: nullable(draft) })),
+
     retiredRequests: list(record({ requestId: id, sessionId: serial, reason: choice(...GREETING_REJECTION_REASONS) })),
     nextEncounterId: serial, nextConversationId: serial, nextReplySerial: serial,
+};
+const legacyReplyEvent = eventRecord('conversation_reply_spoken', { ...speechEvent, turn: replyTurn });
+const legacyEvent = (value: unknown, path: string) => {
+    if (object(value, path).type === 'conversation_reply_spoken') {
+        return legacyReplyEvent(value, path);
+    }
+    const parsed = event(value, path);
+    requireCheckpoint(parsed.type !== 'relationship_changed', path + '.type', 'unknown v1 event type');
+    return parsed;
+};
+const legacyEnvelope = record({
+    format: choice(CHECKPOINT_FORMAT), schemaVersion: choice(1), villageRevision: id, runId: id,
+    world: record({
+        ...worldFields,
+        conversations: list(record(conversationFields)), greetingRequests: list(greetingRequest),
+        replies: list(record({ request: record({ ...replyRequestFields, context: record(replyContextFields) }), draft: nullable(record(draftFields)) })),
+        journal: record({ events: list(legacyEvent), nextEventId: serial })
+    })
+});
+const world = record({
+    ...worldFields,
+    conversations: list(record({ ...conversationFields, transcript: list(record({ ...lineFields, tone: nullable(tone) })) })),
+    greetingRequests: list(record({ kind: choice('greeting'), ...requestFields, context: record({ ...contextFields, actorAffinity }) })),
+    replies: list(record({
+        request: record({ ...replyRequestFields, context: record({ ...replyContextFields, actorAffinity }) }),
+        draft: nullable(record({ ...draftFields, tone }))
+    })),
+    relationships: list(record({ fromId: id, toId: id, score: integer(-10, 10) })),
     journal: record({ events: list(event), nextEventId: serial })
 });
 const envelope = record({
@@ -226,11 +259,13 @@ const envelope = record({
 
 export type WorldCheckpoint = Value<typeof envelope>;
 export type CheckpointWorld = WorldCheckpoint['world'];
+type LegacyCheckpoint = Value<typeof legacyEnvelope>;
+export type ReadableWorldCheckpoint = WorldCheckpoint | LegacyCheckpoint;
 
 export function validSpokenText(value: string, turn: number): boolean {
     const parsed = turn === 1
         ? parseGreetingReply({ action: 'greet', text: value })
-        : parseConversationReply({ action: 'reply', text: value });
+        : parseConversationReply({ action: 'reply', text: value, tone: 'neutral' });
     return parsed.ok && parsed.text === value;
 }
 
@@ -292,7 +327,7 @@ function inspectJson(value: unknown): void {
     visit(value, 0);
 }
 
-export function decodeWorldCheckpoint(input: unknown): WorldCheckpoint {
+export function decodeWorldCheckpoint(input: unknown): ReadableWorldCheckpoint {
     let value: unknown = input;
     if (typeof input === 'string') {
         requireCheckpoint(input.length <= MAX_CHECKPOINT_BYTES && new TextEncoder().encode(input).length <= MAX_CHECKPOINT_BYTES,
@@ -307,10 +342,39 @@ export function decodeWorldCheckpoint(input: unknown): WorldCheckpoint {
     const header = object(value, '$');
     requireCheckpoint(header.format === CHECKPOINT_FORMAT, '$.format', 'unrecognized save format');
     if (typeof header.schemaVersion === 'number' && Number.isInteger(header.schemaVersion)
-        && header.schemaVersion !== CHECKPOINT_VERSION) {
+        && header.schemaVersion !== CHECKPOINT_VERSION && header.schemaVersion !== 1) {
         throw new IncompatibleCheckpointError('Invalid checkpoint at $.schemaVersion: unsupported save version');
     }
+    if (header.schemaVersion === 1) {
+        return legacyEnvelope(value, '$');
+    }
+    if (typeof header.villageRevision === 'string' && header.villageRevision.startsWith('rules-2-')) {
+        throw new IncompatibleCheckpointError('This save uses the unpublished M013.2 development format.');
+    }
     return envelope(value, '$');
+}
+
+export function migrateLegacyWorld(legacy: LegacyCheckpoint): CheckpointWorld {
+    const { world } = legacy;
+    const withAffinity = <T extends { context: object }>(request: T) => ({
+        ...request, context: { ...request.context, actorAffinity: 'neutral' as const }
+    });
+    return {
+        ...world,
+        relationships: [],
+        conversations: world.conversations.map(conversation => ({
+            ...conversation, transcript: conversation.transcript.map(line => ({ ...line, tone: null }))
+        })),
+        greetingRequests: world.greetingRequests.map(request => withAffinity(request)),
+        replies: world.replies.map(({ request, draft }) => ({
+            request: withAffinity(request), draft: draft === null ? null : { ...draft, tone: 'neutral' }
+        })),
+        journal: {
+            ...world.journal,
+            events: world.journal.events.map(entry => entry.type === 'conversation_reply_spoken'
+                ? { ...entry, tone: null } : entry)
+        }
+    };
 }
 
 export function encodeWorldCheckpoint(checkpoint: WorldCheckpoint): string {

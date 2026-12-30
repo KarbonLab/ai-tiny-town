@@ -51,7 +51,7 @@ function conversation(overrides: Partial<ConversationView> = {}): ConversationVi
             listenerId: 'blacksmith',
             text: 'Good afternoon, Arthur!',
             source: 'rules',
-            spokenTick: 10
+            spokenTick: 10, tone: null
         }],
         nextSpeakerId: 'blacksmith',
         currentLine: {
@@ -60,7 +60,7 @@ function conversation(overrides: Partial<ConversationView> = {}): ConversationVi
             listenerId: 'blacksmith',
             text: 'Good afternoon, Arthur!',
             source: 'rules',
-            spokenTick: 10
+            spokenTick: 10, tone: null
         },
         ...overrides
     };
@@ -79,7 +79,7 @@ describe('conversation presentation', () => {
                 listenerId: 'farmer',
                 text: 'Good to see you.',
                 source: 'rules',
-                spokenTick: 33
+                spokenTick: 33, tone: 'friendly'
             }
         })])).toEqual([
             { conversationId: 1, actorId: 'blacksmith', text: 'Good to see you.' }

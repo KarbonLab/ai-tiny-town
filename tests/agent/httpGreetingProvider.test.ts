@@ -23,6 +23,7 @@ function request(): ProviderGreetingRequest {
             time: '12:46:00',
             locationId: 'inn',
             locationName: 'Inn',
+            actorAffinity: 'neutral',
             actor: {
                 id: 'farmer',
                 name: 'Oliver',

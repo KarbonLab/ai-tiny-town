@@ -171,7 +171,7 @@ OLLAMA_MODEL=qwen2.5:3b</code></pre>
                     </thead>
                     <tbody>
                         <tr><td>Presentation</td><td><code>src/game</code></td><td>Phaser rendering, camera, HUD, and player commands. No game rules.</td></tr>
-                        <tr><td>Simulation</td><td><code>src/simulation</code></td><td>Authoritative clock, residents, navigation, schedules, encounters, and conversations.</td></tr>
+                        <tr><td>Simulation</td><td><code>src/simulation</code></td><td>Authoritative clock, residents, navigation, schedules, encounters, conversations, and relationships.</td></tr>
                         <tr><td>Browser persistence</td><td><code>src/game/persistence</code></td><td>One IndexedDB slot and the Save, Load, and Delete Save workflow.</td></tr>
                         <tr><td>Shared contracts</td><td><code>src/shared</code></td><td>Greeting and reply schema, personalities, and emotional-state validation.</td></tr>
                         <tr><td>Agent layer</td><td><code>src/agent</code></td><td>Provider interface, orchestrator, and host boundary for submitting replies.</td></tr>
@@ -180,7 +180,13 @@ OLLAMA_MODEL=qwen2.5:3b</code></pre>
                 </table>
                 <p>The browser hosts the simulation. The simulation layer has no Phaser, DOM, timer, or wall-clock dependencies. The local Node server handles model inference.</p>
 
-                <h3>Runtime relationships</h3>
+                <h3 id="resident-relationships">Resident relationships</h3>
+                <p>World stores nonzero relationship scores by ordered resident IDs. An absent score is 0. The read-only inspector reads the selected resident's outgoing scores in roster order. Scores range from -10 to +10. The bands are Wary (-10 to -3), Neutral (-2 to +2), and Warm (+3 to +10).</p>
+                <p>The decision bridge accepts a reply with <code>action</code>, <code>text</code>, and one <code>tone</code> label. Each request freezes the speaker's affinity band toward the listener. The model can use this band as context. It may misclassify the words even when the response is structurally valid.</p>
+                <p>World records the committed reply and applies a bounded change from listener to speaker. Friendly adds 1, neutral changes nothing, and unpleasant subtracts 1. Rules replies are friendly and fallback replies are neutral. A separate journal event links any score change to the spoken reply. Greetings and unspoken drafts have no effect.</p>
+                <p>Schema v2 preserves sparse scores, committed tones, and accepted drafts. Restore uses the saved journal counter to prevent duplicate effects and does not replay prior speech. Compatible schema v1 saves migrate to neutral relationships. Legacy drafts keep a neutral effect if they later speak. The original browser slot stays intact until a confirmed Save.</p>
+
+                <h3>Runtime component connections</h3>
                 <div class="diagram" role="img" aria-label="Architecture diagram showing Phaser, World, DecisionOrchestrator, the Node decision server, and Ollama">
                     <svg viewBox="0 0 860 360" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
                         <rect x="20" y="30" width="200" height="90" rx="8" fill="#e4efe4" stroke="#3d5a40"/>
@@ -300,7 +306,7 @@ OLLAMA_MODEL=qwen2.5:3b</code></pre>
                 <p>Standing slots are generated around each authored marker. Slot 0 is the marker. Later slots prefer about 24 world pixels of separation and must stay inside the 32-pixel encounter entry radius. If no free reachable slot remains, planning falls back to the marker and residents can overlap.</p>
 
                 <h3>Event journal</h3>
-                <p><code>World</code> appends typed events for schedule control, destinations, arrivals, activities, encounters, conversations, spoken lines, and emotional-state changes. The in-memory buffer keeps the newest 1,000 events. Ids start at 1, are not reused, and reset starts them at 1 again. The HUD journal formats sentences from those fields. Greeting and reply text is stored on the event because it is the decision content.</p>
+                <p><code>World</code> appends typed events for schedule control, destinations, arrivals, activities, encounters, conversations, spoken lines, and emotional-state changes. The in-memory buffer keeps the newest 1,000 events. Ids start at 1, are not reused, and reset starts them at 1 again. The HUD journal formats sentences from those fields. Reply entries show the speaker, listener, source, recorded tone when available, and spoken text. Greetings show their source. Relationship entries show the listener's score toward the speaker, including the previous score, new score, and signed change.</p>
             </section>
 
             <section id="phaser">
@@ -442,7 +448,7 @@ OLLAMA_MODEL=qwen2.5:3b</code></pre>
                 </div>
 
                 <h3>Successful inference</h3>
-                <p>A warm Ollama greeting that returns valid JSON before the deadline is accepted at a tick boundary and spoken immediately. Later replies that arrive before T+17 are stored as drafts and spoken at the due tick. The next request then uses the actual spoken transcript, including any earlier fallback. The journal labels those lines <code>ollama</code> or <code>ollama reply</code>.</p>
+                <p>A warm Ollama greeting that returns valid JSON before the deadline is accepted at a tick boundary and spoken immediately. Later replies that arrive before T+17 are stored as drafts and spoken at the due tick. The next request then uses the actual spoken transcript, including any earlier fallback. The journal identifies Ollama as the source and shows the committed tone for replies that record one.</p>
 
                 <h3>Fallback path</h3>
                 <p>If the provider is missing, busy, late, cancelled, or returns invalid text, the simulation speaks the rules line at the deadline or due tick, provided the meeting still qualifies. If the residents have already parted, walked, or gone to sleep, the conversation interrupts and no fallback line is spoken. At 10x the greeting deadline is 0.4 seconds, so a live model usually misses and the journal records fallback lines. The residents continue their schedules either way.</p>
@@ -547,14 +553,13 @@ npm run build</code></pre>
                 <p>These are absent from the current code:</p>
                 <ul>
                     <li>Persistent agent memory</li>
-                    <li>Relationships that change over time</li>
                     <li>LLM movement or schedule decisions</li>
                     <li>A backend simulation server or SQLite persistence</li>
                     <li>A recorded decision replay log</li>
                 </ul>
 
                 <h3>Future direction</h3>
-                <p>The public roadmap is in <a href="pages/roadmap.html">docs/ROADMAP.md</a>. The v0.1.1 prerelease adds speaker, occupational, and one-shot emotional animations. The unreleased browser-local persistence foundation supports future work on individual relationships and compact memories. Needs and motivations, the village economy, and player influence follow. More activity animations and recorded replay remain planned. A public playable web prototype is deferred.</p>
+                <p>The public roadmap is in <a href="pages/roadmap.html">docs/ROADMAP.md</a>. The v0.1.1 prerelease adds speaker, occupational, and one-shot emotional animations. The unreleased browser-local persistence and relationship features are intended for v0.2.0 alongside compact individual memories. Needs and motivations, the village economy, and player influence follow. More activity animations and recorded replay remain planned. A public playable web prototype is deferred.</p>
             </section>
 
             <section id="credits">

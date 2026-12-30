@@ -4,6 +4,8 @@ import {
     type EmotionalState
 } from '../../shared/emotions';
 import { formatPersonalityList, personalityFor } from '../../shared/personalities';
+import type { RelationshipBand } from '../../shared/decisions';
+import { relationshipBand } from '../../simulation/relationships';
 import type { CharacterState } from '../../simulation/characters';
 import { logicalLocationId } from '../../simulation/presence';
 import type { EncounterClassification } from '../../simulation/encounters';
@@ -68,6 +70,24 @@ export interface ResidentEmotionalView {
     readonly opinion: string;
 }
 
+export interface ResidentRelationshipView {
+    readonly residentId: string;
+    readonly name: string;
+    readonly score: string;
+    readonly band: RelationshipBand;
+}
+
+export function inspectRelationships(
+    selectedId: string,
+    roster: readonly Pick<CharacterState, 'id' | 'name'>[],
+    scoreToward: (otherId: string) => number
+): readonly ResidentRelationshipView[] {
+    return roster.filter(({ id }) => id !== selectedId).map(({ id, name }) => {
+        const score = scoreToward(id);
+        return { residentId: id, name, score: score > 0 ? `+${score}` : String(score), band: relationshipBand(score) };
+    });
+}
+
 export interface ResidentInspection {
     readonly residentId: string;
     readonly name: string;
@@ -78,6 +98,7 @@ export interface ResidentInspection {
     readonly cursor: number;
     readonly personality: ResidentPersonalityView | null;
     readonly emotionalState: ResidentEmotionalView;
+    readonly relationships: readonly ResidentRelationshipView[];
 }
 
 export interface InspectionPlace {
@@ -174,7 +195,8 @@ export function inspectResident(
     locationNames: ReadonlyMap<string, string>,
     _places: readonly InspectionPlace[],
     awareness: ResidentAwareness = NO_AWARENESS,
-    emotionalState: EmotionalState = DEFAULT_EMOTIONAL_STATE
+    emotionalState: EmotionalState = DEFAULT_EMOTIONAL_STATE,
+    relationships: readonly ResidentRelationshipView[] = []
 ): ResidentInspection {
     const schedule = scheduleFor(character.id);
     const minute = minuteOfDayAtTick(tick);
@@ -270,6 +292,7 @@ export function inspectResident(
         timeline: schedule ? timelineSegments(schedule.entries, minute) : [],
         cursor: secondOfDayAtTick(tick) / SECONDS_PER_DAY,
         personality,
+        relationships,
         emotionalState: {
             mood: emotionalState.mood,
             moodLabel: moodLabel(emotionalState.mood),

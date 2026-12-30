@@ -17,6 +17,7 @@ import {
     type EncounterResident,
     type EncounterSettings
 } from './encounters';
+import { relationshipBand, Relationships, type Relationship } from './relationships';
 import { DEFAULT_EVENT_HISTORY_LIMIT, EventHistory, type RouteCancelReason, type SimulationEvent, type SimulationEventInput } from './events';
 import { advanceMovement, facingFor } from './navigation/movement';
 import { findPath, type WorldPoint } from './navigation/pathfinding';
@@ -64,7 +65,7 @@ import {
     type GreetingRequest,
     type GreetingSubmission
 } from './greetings';
-import type { GreetingProposal, ReplyProposal, ReplyTranscriptLine } from '../shared/decisions';
+import type { GreetingProposal, ReplyProposal, ReplyTone, ReplyTranscriptLine } from '../shared/decisions';
 import { MAX_DECISION_SESSION_ID, parseConversationReply, parseGreetingReply } from '../shared/decisions';
 import {
     copyEmotionalState,
@@ -76,8 +77,8 @@ import {
 import { personalitySnapshotFor, type PersonalitySnapshot } from '../shared/personalities';
 import { elapsedSecondsAtTick, formatTime, SimulationClock, type SimulationTime } from './SimulationClock';
 import {
-    CHECKPOINT_FORMAT, CHECKPOINT_VERSION, decodeWorldCheckpoint, IncompatibleCheckpointError,
-    type CheckpointWorld, type WorldCheckpoint
+    CHECKPOINT_FORMAT, CHECKPOINT_VERSION, decodeWorldCheckpoint, IncompatibleCheckpointError, migrateLegacyWorld,
+    type WorldCheckpoint
 } from './checkpointSchema';
 import { validateWorldCheckpoint } from './validateWorldCheckpoint';
 import { villageCompatibilityRevision } from './villageRevision';
@@ -149,6 +150,7 @@ export class World {
     private readonly routeTrace: { plans: number } | undefined;
     private characters: CharacterState[];
     private readonly initialCharacters: readonly CharacterState[];
+    private readonly relationships: Relationships;
     private readonly emotionalByResident = new Map<string, EmotionalState>();
     private readonly history: EventHistory;
     private readonly encounterRules: EncounterSettings;
@@ -194,12 +196,21 @@ export class World {
             : [];
         this.initialCharacters = placed.map((character) => freezeCharacter(copyCharacter(character)));
         this.characters = this.initialCharacters.map((character) => copyCharacter(character));
+        this.relationships = new Relationships(this.initialCharacters.map(({ id }) => id));
         this.restoreEmotionalDefaults();
+    }
+
+    relationshipSnapshot(): readonly Relationship[] {
+        return this.relationships.snapshot();
+    }
+
+    relationshipScore(fromId: string, toId: string): number {
+        return this.relationships.score(fromId, toId);
     }
 
     /** Captures authoritative state as detached JSON data for the supplied village run. */
     exportCheckpoint(runId: string): WorldCheckpoint {
-        return decodeWorldCheckpoint({
+        const checkpoint = decodeWorldCheckpoint({
             format: CHECKPOINT_FORMAT,
             schemaVersion: CHECKPOINT_VERSION,
             villageRevision: this.compatibilityRevision(),
@@ -210,6 +221,7 @@ export class World {
                 greetingMode: this.greetingsMode,
                 decisionSession: this.sessionId,
                 residents: this.characters.map(checkpointResident),
+                relationships: this.relationshipSnapshot(),
                 emotions: [...this.emotionalByResident].map(([residentId, state]) => ({ residentId, state })),
                 contacts: this.contacts,
                 consumedEncounterIds: [...this.consumedConversationEncounters],
@@ -223,6 +235,10 @@ export class World {
                 journal: { events: this.history.snapshot(), nextEventId: this.history.sequence }
             }
         });
+        if (checkpoint.schemaVersion !== CHECKPOINT_VERSION) {
+            throw new Error('Expected current checkpoint schema.');
+        }
+        return checkpoint;
     }
 
     /**
@@ -232,10 +248,11 @@ export class World {
     static restoreCheckpoint(input: unknown, options?: WorldOptions): { world: World; runId: string } {
         const checkpoint = decodeWorldCheckpoint(input);
         const candidate = new World(options);
-        if (checkpoint.villageRevision !== candidate.compatibilityRevision()) {
+        if (checkpoint.villageRevision !== candidate.compatibilityRevision(checkpoint.schemaVersion === 1 ? 1 : undefined)) {
             throw new IncompatibleCheckpointError('Invalid checkpoint at $.villageRevision: save is incompatible with this village configuration or simulation rules');
         }
-        validateWorldCheckpoint(checkpoint.world, {
+        const worldState = checkpoint.schemaVersion === 1 ? migrateLegacyWorld(checkpoint) : checkpoint.world;
+        validateWorldCheckpoint(worldState, {
             residents: candidate.initialCharacters,
             markers: candidate.markers,
             walk: candidate.walk,
@@ -246,11 +263,15 @@ export class World {
             encounterConfirmTicks: candidate.encounterRules.confirmTicks,
             greetingDeadlineTicks: candidate.greetingDeadlineTicks
         });
-        candidate.installCheckpoint(checkpoint.world);
+        candidate.installCheckpoint(worldState);
+        if (checkpoint.schemaVersion === 1) {
+            // Check v2 size and structure before adopting the converted candidate.
+            candidate.exportCheckpoint(checkpoint.runId);
+        }
         return { world: candidate, runId: checkpoint.runId };
     }
 
-    private compatibilityRevision(): string {
+    private compatibilityRevision(rulesRevision?: number): string {
         return villageCompatibilityRevision({
             markers: this.markers,
             walk: this.walk ?? null,
@@ -262,10 +283,11 @@ export class World {
             encounterRules: this.encounterRules,
             greetingDeadlineTicks: this.greetingDeadlineTicks,
             eventHistoryLimit: this.eventHistoryLimit
-        });
+        }, rulesRevision);
     }
 
-    private installCheckpoint(state: CheckpointWorld): void {
+    private installCheckpoint(state: WorldCheckpoint['world']): void {
+        this.relationships.restore(state.relationships, state.journal.nextEventId);
         this.clock = new SimulationClock(state.tick);
         this.mode = state.mode;
         this.greetingsMode = state.greetingMode;
@@ -384,6 +406,7 @@ export class World {
         this.clock.reset();
         this.mode = 'manual';
         this.history.reset();
+        this.relationships.reset();
         this.contacts = [];
         this.nextEncounterId = 1;
         this.consumedConversationEncounters.clear();
@@ -701,6 +724,7 @@ export class World {
                 encounterId: item.request.encounterId,
                 turn: item.request.turn,
                 text: item.draft!.text,
+                tone: item.draft!.tone,
                 acceptedTick: item.draft!.acceptedTick,
                 providerId: item.draft!.providerId,
                 model: item.draft!.model
@@ -789,33 +813,34 @@ export class World {
         if (proposal.sessionId !== this.sessionId) {
             return { ok: false, reason: 'stale_session' };
         }
-        const parsed = parseConversationReply({ action: proposal.action, text: proposal.text });
+        const { requestId, sessionId, conversationId, encounterId, turn, actorId, targetId, providerId, model, ...speech } = proposal;
+        const parsed = parseConversationReply(speech);
         if (!parsed.ok) {
             return { ok: false, reason: parsed.reason === 'bad_action' ? 'bad_action' : 'bad_text' };
         }
-        if (typeof proposal.providerId !== 'string' || proposal.providerId.length === 0) {
+        if (typeof providerId !== 'string' || providerId.length === 0) {
             return { ok: false, reason: 'bad_provider' };
         }
-        if (proposal.model !== null && typeof proposal.model !== 'string') {
+        if (model !== null && typeof model !== 'string') {
             return { ok: false, reason: 'bad_provider' };
         }
-        const item = this.replyCases.get(proposal.requestId);
-        if (!item || item.request.sessionId !== proposal.sessionId) {
-            return this.retiredSubmission(proposal.requestId, proposal.sessionId);
+        const item = this.replyCases.get(requestId);
+        if (!item || item.request.sessionId !== sessionId) {
+            return this.retiredSubmission(requestId, sessionId);
         }
-        if (proposal.conversationId !== item.request.conversationId) {
+        if (conversationId !== item.request.conversationId) {
             return { ok: false, reason: 'bad_conversation' };
         }
-        if (proposal.encounterId !== item.request.encounterId) {
+        if (encounterId !== item.request.encounterId) {
             return { ok: false, reason: 'bad_encounter' };
         }
-        if (proposal.turn !== item.request.turn) {
+        if (turn !== item.request.turn) {
             return { ok: false, reason: 'bad_turn' };
         }
-        if (proposal.actorId !== item.request.actorId) {
+        if (actorId !== item.request.actorId) {
             return { ok: false, reason: 'bad_actor' };
         }
-        if (proposal.targetId !== item.request.targetId) {
+        if (targetId !== item.request.targetId) {
             return { ok: false, reason: 'bad_target' };
         }
         if (item.draft !== null) {
@@ -839,8 +864,9 @@ export class World {
         }
         item.draft = {
             text: parsed.text,
-            providerId: proposal.providerId,
-            model: proposal.model,
+            tone: parsed.tone,
+            providerId,
+            model,
             acceptedTick: this.clock.tick
         };
         return { ok: true };
@@ -1104,6 +1130,7 @@ export class World {
             this.speakTurn(conversation, {
                 turn,
                 text: draft.text,
+                tone: draft.tone,
                 source: 'model',
                 providerId: draft.providerId,
                 model: draft.model,
@@ -1134,6 +1161,7 @@ export class World {
         input: {
             turn: 1 | 2 | 3;
             text: string;
+            tone?: ReplyTone;
             source: 'rules' | 'model' | 'fallback';
             providerId: string;
             model: string | null;
@@ -1143,13 +1171,15 @@ export class World {
     ): void {
         const speakerId = speakerForTurn(conversation.participantIds, input.turn);
         const listenerId = listenerForTurn(conversation.participantIds, input.turn);
+        const tone = input.turn === 1 ? null : input.tone ?? (input.source === 'rules' ? 'friendly' : 'neutral');
         const line: ConversationLine = {
             turn: input.turn,
             speakerId,
             listenerId,
             text: input.text,
             source: input.source,
-            spokenTick: this.clock.tick
+            spokenTick: this.clock.tick,
+            tone
         };
         conversation.transcript.push(line);
         conversation.greetingTick = conversation.greetingTick ?? this.clock.tick;
@@ -1177,8 +1207,9 @@ export class World {
             this.openNextReplyIfNeeded(conversation, 2);
             return;
         }
-        this.record({
+        const spokenEventId = this.record({
             type: 'conversation_reply_spoken',
+            tone,
             conversationId: conversation.conversationId,
             encounterId: conversation.encounterId,
             turn: input.turn,
@@ -1194,6 +1225,20 @@ export class World {
             appliedTick: this.clock.tick,
             relatedIds: conversation.participantIds
         });
+        const change = this.relationships.applySpokenReply({
+            type: 'conversation_reply_spoken', id: spokenEventId, actorId: speakerId, targetId: listenerId,
+            tone: tone ?? 'neutral'
+        });
+        if (change) {
+            this.record({
+                type: 'relationship_changed',
+                fromId: listenerId,
+                toId: speakerId,
+                ...change,
+                spokenEventId,
+                relatedIds: [listenerId, speakerId]
+            });
+        }
         if (input.turn === 3) {
             conversation.phase = 'closing';
             conversation.nextDueTick = null;
@@ -1355,6 +1400,7 @@ export class World {
             locationName: conversation.locationId,
             actor: participant(actor, actorId),
             target: participant(target, targetId),
+            actorAffinity: relationshipBand(this.relationshipScore(actorId, targetId)),
             transcript
         };
     }
@@ -1508,7 +1554,8 @@ export class World {
                 locationId: opportunity.locationId,
                 locationName: opportunity.locationId,
                 actor: participant(actor, opportunity.actorId),
-                target: participant(target, opportunity.targetId)
+                target: participant(target, opportunity.targetId),
+                actorAffinity: relationshipBand(this.relationshipScore(opportunity.actorId, opportunity.targetId))
             }
         };
     }
@@ -1822,8 +1869,8 @@ export class World {
         }
     }
 
-    private record(event: SimulationEventInput): void {
-        this.history.record(this.clock.tick, event);
+    private record(event: SimulationEventInput): number {
+        return this.history.record(this.clock.tick, event);
     }
 
     private restoreEmotionalDefaults(): void {
@@ -2139,6 +2186,7 @@ interface GreetingCase {
 
 interface ReplyDraft {
     readonly text: string;
+    readonly tone: ReplyTone;
     readonly providerId: string;
     readonly model: string | null;
     readonly acceptedTick: number;
@@ -2155,6 +2203,7 @@ interface RetiredRequest {
 }
 
 export interface AcceptedReplyDraft {
+    readonly tone: ReplyTone;
     readonly requestId: string;
     readonly conversationId: number;
     readonly encounterId: number;

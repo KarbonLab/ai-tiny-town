@@ -570,8 +570,9 @@ export class TownScene extends Scene {
             schedule: snapshot.mode === 'schedule',
             activities: this.activitiesVisible
         });
+        const world = this.world;
         this.hud.setInspector({
-            inspection: this.characters?.currentInspection() ?? null,
+            inspection: this.characters?.currentInspection((from, to) => world.relationshipScore(from, to)) ?? null,
             destinationLabel: this.characters?.destinationLabel() ?? 'To: —',
             commandsEnabled: snapshot.mode === 'manual' && this.characters?.selection !== null
         });

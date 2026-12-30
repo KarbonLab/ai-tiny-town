@@ -281,15 +281,55 @@ canvas {
     overflow-wrap: anywhere;
 }
 
-#inspector-emotion {
+#inspector-emotion,
+#inspector-relationships {
     margin: 0 0 10px;
 }
 
-#inspector-emotion h3 {
+#inspector-emotion h3,
+#inspector-relationships h3 {
     margin: 0 0 6px;
     font-size: 14px;
     font-weight: normal;
     color: #fff6c2;
+}
+
+#inspector-relationship-perspective,
+#inspector-relationship-empty {
+    margin: 0 0 6px;
+    font-size: 12px;
+    color: #c8b98a;
+    overflow-wrap: anywhere;
+}
+
+#inspector-relationship-empty:empty {
+    display: none;
+}
+
+#inspector-relationship-rows {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 8px;
+    margin: 0;
+    font-size: 13px;
+}
+
+#inspector-relationship-rows dt {
+    overflow-wrap: anywhere;
+}
+
+#inspector-relationship-rows dd {
+    margin: 0;
+    color: #d8d2c4;
+    font-variant-numeric: tabular-nums;
+}
+
+#inspector-relationship-rows [data-band="warm"] {
+    color: #b9d0a8;
+}
+
+#inspector-relationship-rows [data-band="wary"] {
+    color: #e3b7a1;
 }
 
 #emotion-current {

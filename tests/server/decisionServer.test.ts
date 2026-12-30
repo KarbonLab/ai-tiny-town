@@ -50,6 +50,7 @@ function sample(): Record<string, unknown> {
             time: '12:46:00',
             locationId: 'inn',
             locationName: 'Inn',
+            actorAffinity: 'neutral',
             actor: {
                 id: 'farmer',
                 name: 'Oliver',
@@ -592,7 +593,7 @@ describe('decision server', () => {
         expect(validateDecisionRequest({ ...reply, turn: 1 }).ok).toBe(false);
         expect(validateDecisionRequest({ ...reply, earliestSpeechTick: 20 }).ok).toBe(false);
         const prompt = replyPrompt(decision.request.context, 2);
-        expect(prompt.system).toContain('The action must be reply');
+        expect(prompt.system).toContain('action (reply), text, and tone');
         expect(prompt.system).toContain('Do not greet again');
         expect(prompt.system).toContain('at most 60 characters');
         expect(prompt.user).toContain('How is the forge, Arthur?');
@@ -600,9 +601,9 @@ describe('decision server', () => {
         expect(prompt.user).toContain('Speaker mood: neutral, intensity 0.');
         expect(prompt.user).toContain('Listener mood: neutral, intensity 0.');
         expect(prompt.user).toContain('Reply with one response of at most 60 characters.');
-        expect(readModelReply({ message: { content: '{"action":"reply","text":"Busy today."}' } })).toEqual({
+        expect(readModelReply({ message: { content: '{"action":"reply","text":"Busy today.","tone":"neutral"}' } })).toEqual({
             ok: true,
-            text: 'Busy today.'
+            text: 'Busy today.', tone: 'neutral'
         });
         expect(readModelReply({ message: { content: '{"action":"greet","text":"Hello"}' } }).ok).toBe(false);
         expect(readModelReply({ message: { content: '{"action":"reply","text":"Hi","extra":true}' } }).ok).toBe(false);
@@ -612,7 +613,7 @@ describe('decision server', () => {
             fetchImpl: async (_url, init) => {
                 const body = JSON.parse(init.body ?? '{}') as { format?: { properties?: { action?: { enum?: string[] } } } };
                 expect(body.format?.properties?.action?.enum).toEqual(['reply']);
-                return modelPayload('{"action":"reply","text":"Busy today."}');
+                return modelPayload('{"action":"reply","text":"Busy today.","tone":"neutral"}');
             }
         });
         const { res } = await call(handler, 'POST', '/api/decisions', JSON.stringify(reply), jsonHeaders());
@@ -622,7 +623,7 @@ describe('decision server', () => {
             requestId: 'reply:1:1:2:1',
             providerId: 'ollama',
             model: 'qwen2.5:3b',
-            reply: { action: 'reply', text: 'Busy today.' }
+            reply: { action: 'reply', tone: 'neutral', text: 'Busy today.' }
         });
     });
 
@@ -655,6 +656,7 @@ function replySample(): Record<string, unknown> {
             time: '12:46:00',
             locationId: 'inn',
             locationName: 'Inn',
+            actorAffinity: 'neutral',
             actor: {
                 id: 'blacksmith',
                 name: 'Arthur',
@@ -707,6 +709,7 @@ function worstCaseReply(): Record<string, unknown> {
             time: '23:59:59',
             locationId: 'cccccccccccccccccccccccccccccccccccccccc',
             locationName: 'L'.repeat(80),
+            actorAffinity: 'neutral',
             actor: {
                 id: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
                 name: 'N'.repeat(40),
