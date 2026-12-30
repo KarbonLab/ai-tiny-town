@@ -169,11 +169,61 @@ describe('live village checkpoint adoption', () => {
         expect(session.world.conversations()).toEqual(conversations);
         expect(session.world.events()).toEqual(saved.world.journal.events);
         session.togglePlay();
-        expect(provider.calls[1].request).toEqual(rekeyed);
+        const { memories, ...providerContext } = rekeyed.context;
+        expect(memories).toEqual([]);
+        expect(provider.calls[1].request).toEqual({ ...rekeyed, context: providerContext });
         await provider.succeed(1, 'New reply.');
         session.frame(0, msPerTick);
         expect(session.world.acceptedReplyDrafts()[0].text).toBe('New reply.');
         expect(openedSpeech(session.world)).toHaveLength(1);
+    });
+
+
+    it('keeps a nonempty recall internal across adoption and retires a late callback from an abandoned future', async () => {
+        const session = village();
+        const provider = new ManualProvider();
+        session.decisions.useProvider(provider);
+        openReply(session);
+        session.frame(0, msPerTick);
+        const historicalProjection = [{ source: 'model', tone: 'neutral', text: 'Previous market plans.' }] as const;
+        const saved = session.exportCheckpoint();
+        saved.world.replies[0].request.context.memories = historicalProjection.map(row => ({ ...row }));
+        const abandonedHost = session.decisions;
+
+        session.restoreCheckpoint(saved);
+        expect(session.running).toBe(false);
+        expect(session.world.replyRequests()[0].context.memories).toEqual(historicalProjection);
+        expect(provider.calls).toHaveLength(1);
+        expect(provider.calls[0].signal.aborted).toBe(true);
+        await provider.succeed(0, 'Abandoned reply.');
+        abandonedHost.reconcile();
+        abandonedHost.applyBuffered();
+        expect(session.world.acceptedReplyDrafts()).toEqual([]);
+        expect(session.world.memorySnapshot()).toEqual([]);
+
+        const firstContinuation = session.world.replyRequests()[0];
+        session.togglePlay();
+        expect(provider.calls).toHaveLength(2);
+        const { memories, ...wireContext } = firstContinuation.context;
+        expect(memories).toEqual(historicalProjection);
+        expect(provider.calls[1].request).toEqual({ ...firstContinuation, context: wireContext });
+        await provider.succeed(1, 'Reply from the first continuation.');
+        session.frame(0, msPerTick);
+        expect(session.world.memorySnapshot()).toEqual([]);
+        session.world.advance(17);
+        const [abandonedMemory] = session.world.memorySnapshot();
+        expect(abandonedMemory.text).toBe('Reply from the first continuation.');
+
+        session.restoreCheckpoint(saved);
+        const resumed = session.world.replyRequests()[0];
+        expect(resumed.sessionId).toBeGreaterThan(firstContinuation.sessionId);
+        expect(resumed.context.memories).toEqual(historicalProjection);
+        expect(session.world.memorySnapshot()).toEqual([]);
+        expect(session.world.submitReply(reply(resumed, 'Reply from the resumed continuation.'))).toEqual({ ok: true });
+        session.world.advance(17);
+        expect(session.world.memorySnapshot()).toMatchObject([{
+            id: abandonedMemory.id, text: 'Reply from the resumed continuation.'
+        }]);
     });
 
     it('retains a restored draft and its request ID without reissuing it, then speaks it once', () => {
@@ -315,7 +365,13 @@ describe('live village checkpoint adoption', () => {
         const original = session.exportCheckpoint();
         const exhausted = village().exportCheckpoint();
         exhausted.world.decisionSession = MAX_DECISION_SESSION_ID;
+        const invalidMemory = structuredClone(original);
+        invalidMemory.world.memories.push({
+            id: 1, ownerId: 'unknown', counterpartId: 'farmer', text: 'Invalid evidence', source: 'model',
+            tone: 'neutral', importance: 4, first: { eventId: 1, conversationId: 1, turn: 2, tick: 0 }, latestReinforcement: null
+        });
 
+        expect(() => session.restoreCheckpoint(invalidMemory)).toThrow(/distinct owner/);
         expect(() => session.restoreCheckpoint({ ...original, villageRevision: 'incompatible' })).toThrow(/incompatible/);
         expect(() => session.restoreCheckpoint(exhausted)).toThrow(/decision bridge limit/);
         expect(session.world).toBe(currentWorld);
@@ -356,6 +412,7 @@ describe('live village checkpoint adoption', () => {
         );
         expect(withoutGeneration(restored)).toEqual(withoutGeneration(original));
         expect(openedSpeech(restored)[0]).toEqual(saved.world.journal.events.find((event) => event.type === 'greeting_spoken'));
+        expect(restored.memorySnapshot()).toEqual(original.memorySnapshot());
         expect(restored.exportCheckpoint(saved.runId).world.nextReplySerial).toBe(original.exportCheckpoint(saved.runId).world.nextReplySerial);
     });
 });

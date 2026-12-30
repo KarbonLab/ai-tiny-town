@@ -1,4 +1,5 @@
 import { GREETING_TEXT_MAX, type ReplyContext, type ReplyTone } from '../shared/decisions';
+import type { RecalledMemory } from './individualMemories';
 import type { EncounterContact, EncounterResident } from './encounters';
 import { greetingPermission, type GreetingPermission, type GreetingRequest } from './greetings';
 
@@ -94,7 +95,7 @@ export interface ReplyRequest {
     readonly openingTick: number;
     readonly earliestSpeechTick: number;
     readonly deadlineTick: number;
-    readonly context: ReplyContext;
+    readonly context: ReplyContext & { readonly memories: readonly RecalledMemory[] };
 }
 
 export type DecisionRequest = GreetingRequest | ReplyRequest;

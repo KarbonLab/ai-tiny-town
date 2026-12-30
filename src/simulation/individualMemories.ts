@@ -41,9 +41,13 @@ export interface IndividualMemory {
 
 export type RecalledMemory = Readonly<Pick<IndividualMemory, 'text' | 'source' | 'tone'>>;
 
-const BASE_IMPORTANCE = { rules: 2, model: 4 } as const;
-const MAX_IMPORTANCE = 5;
+export const MEMORY_BASE_IMPORTANCE = Object.freeze({ rules: 2, model: 4 });
+export const MAX_MEMORY_IMPORTANCE = 5;
 const utf8 = new TextEncoder();
+
+export function recallFitsByteLimit(memories: readonly RecalledMemory[]): boolean {
+    return utf8.encode(JSON.stringify(memories)).length <= MEMORY_LIMITS.recallBytes;
+}
 
 function lastObservation(memory: IndividualMemory): MemoryEvidence {
     return memory.latestReinforcement ?? memory.first;
@@ -110,7 +114,7 @@ export class IndividualMemories {
         }
 
         const evidence = Object.freeze({ eventId: id, conversationId, turn, tick });
-        const baseImportance = BASE_IMPORTANCE[source];
+        const baseImportance = MEMORY_BASE_IMPORTANCE[source];
         const buckets = this.byOwner.get(ownerId) ?? new Map<string, IndividualMemory[]>();
         let count = 0;
         for (const [counterpart, memories] of buckets) {
@@ -129,7 +133,7 @@ export class IndividualMemories {
             const match = bucket[matchIndex];
             bucket[matchIndex] = Object.freeze({
                 ...match,
-                importance: Math.min(MAX_IMPORTANCE, Math.max(baseImportance, effectiveImportance(match, tick) + 1)),
+                importance: Math.min(MAX_MEMORY_IMPORTANCE, Math.max(baseImportance, effectiveImportance(match, tick) + 1)),
                 latestReinforcement: evidence
             });
             return;
@@ -169,7 +173,7 @@ export class IndividualMemories {
         const selected: RecalledMemory[] = [];
         for (const { source, tone, text } of candidates) {
             selected.push(Object.freeze({ source, tone, text }));
-            if (utf8.encode(JSON.stringify(selected)).length > MEMORY_LIMITS.recallBytes) {
+            if (!recallFitsByteLimit(selected)) {
                 selected.pop();
                 break;
             }
@@ -185,6 +189,24 @@ export class IndividualMemories {
             || order.get(a.counterpartId)! - order.get(b.counterpartId)!
             || a.id - b.id);
         return Object.freeze(rows);
+    }
+
+    /** Install semantically validated rows and retire the entire saved journal sequence. */
+    restore(rows: readonly IndividualMemory[], nextEventId: number, tick: number): void {
+        this.reset();
+        for (const row of rows) {
+            const buckets = this.byOwner.get(row.ownerId) ?? new Map<string, IndividualMemory[]>();
+            const bucket = buckets.get(row.counterpartId) ?? [];
+            bucket.push(Object.freeze({
+                ...row,
+                first: Object.freeze({ ...row.first }),
+                latestReinforcement: row.latestReinforcement && Object.freeze({ ...row.latestReinforcement })
+            }));
+            buckets.set(row.counterpartId, bucket);
+            this.byOwner.set(row.ownerId, buckets);
+        }
+        this.lastReplyId = nextEventId - 1;
+        this.lastReplyTick = tick;
     }
 
     reset(): void {

@@ -6,9 +6,10 @@ import { ROUTE_CANCEL_REASONS, type SimulationEvent } from './events';
 import { GREETING_MODES, GREETING_REJECTION_REASONS } from './greetings';
 import { SCHEDULE_ACTIVITY_TYPES } from './schedules';
 import { MAX_REPRESENTABLE_TICK } from './SimulationClock';
+import { MAX_MEMORY_IMPORTANCE, MEMORY_LIMITS, recallFitsByteLimit } from './individualMemories';
 
 export const CHECKPOINT_FORMAT = 'ai-tiny-town-world';
-export const CHECKPOINT_VERSION = 2;
+export const CHECKPOINT_VERSION = 3;
 export const MAX_CHECKPOINT_BYTES = 4 * 1024 * 1024;
 
 export class InvalidCheckpointError extends Error {}
@@ -238,29 +239,68 @@ const legacyEnvelope = record({
         journal: record({ events: list(legacyEvent), nextEventId: serial })
     })
 });
-const world = record({
+const relationshipWorldFields = {
     ...worldFields,
     conversations: list(record({ ...conversationFields, transcript: list(record({ ...lineFields, tone: nullable(tone) })) })),
     greetingRequests: list(record({ kind: choice('greeting'), ...requestFields, context: record({ ...contextFields, actorAffinity }) })),
-    replies: list(record({
-        request: record({ ...replyRequestFields, context: record({ ...replyContextFields, actorAffinity }) }),
-        draft: nullable(record({ ...draftFields, tone }))
-    })),
     relationships: list(record({ fromId: id, toId: id, score: integer(-10, 10) })),
     journal: record({ events: list(event), nextEventId: serial })
+};
+const relationshipReplyContextFields = { ...replyContextFields, actorAffinity };
+const replyDraft = nullable(record({ ...draftFields, tone }));
+const envelopeFields = { format: choice(CHECKPOINT_FORMAT), villageRevision: id, runId: id };
+const relationshipEnvelope = record({
+    ...envelopeFields, schemaVersion: choice(2),
+    world: record({
+        ...relationshipWorldFields,
+        replies: list(record({
+            request: record({ ...replyRequestFields, context: record(relationshipReplyContextFields) }),
+            draft: replyDraft
+        }))
+    })
+});
+
+const memoryQuote: Reader<string> = (value, path) => {
+    const quote = text(value, path);
+    requireCheckpoint(validSpokenText(quote, 2), path, 'expected exact valid spoken text');
+    return quote;
+};
+const memoryQuoteFields = { text: memoryQuote, tone, source: choice('rules', 'model') };
+const recallRows = list(record(memoryQuoteFields));
+const memoryRecall: Reader<Value<typeof recallRows>> = (value, path) => {
+    requireCheckpoint(Array.isArray(value) && value.length <= MEMORY_LIMITS.perReply, path, 'too many recalled memories');
+    const rows = recallRows(value, path);
+    requireCheckpoint(recallFitsByteLimit(rows), path, 'recalled memories exceed the serialized byte limit');
+    const keys = new Set(rows.map(({ source, tone, text }) => JSON.stringify([source, tone, text])));
+    requireCheckpoint(keys.size === rows.length, path, 'duplicate recalled memory');
+    return rows;
+};
+const memoryEvidence = record({ eventId: serial, conversationId: serial, turn: replyTurn, tick });
+const memory = record({
+    id: serial, ownerId: id, counterpartId: id, ...memoryQuoteFields,
+    importance: integer(1, MAX_MEMORY_IMPORTANCE),
+    first: memoryEvidence, latestReinforcement: nullable(memoryEvidence)
 });
 const envelope = record({
-    format: choice(CHECKPOINT_FORMAT),
-    schemaVersion: choice(CHECKPOINT_VERSION),
-    villageRevision: id,
-    runId: id,
-    world
+    ...envelopeFields, schemaVersion: choice(CHECKPOINT_VERSION),
+    world: record({
+        ...relationshipWorldFields,
+        replies: list(record({
+            request: record({
+                ...replyRequestFields, context: record({ ...relationshipReplyContextFields, memories: memoryRecall })
+            }),
+            draft: replyDraft
+        })),
+        memories: list(memory)
+    })
 });
 
 export type WorldCheckpoint = Value<typeof envelope>;
 export type CheckpointWorld = WorldCheckpoint['world'];
 type LegacyCheckpoint = Value<typeof legacyEnvelope>;
-export type ReadableWorldCheckpoint = WorldCheckpoint | LegacyCheckpoint;
+type RelationshipCheckpoint = Value<typeof relationshipEnvelope>;
+export type RelationshipCheckpointWorld = RelationshipCheckpoint['world'];
+export type ReadableWorldCheckpoint = WorldCheckpoint | RelationshipCheckpoint | LegacyCheckpoint;
 
 export function validSpokenText(value: string, turn: number): boolean {
     const parsed = turn === 1
@@ -342,7 +382,7 @@ export function decodeWorldCheckpoint(input: unknown): ReadableWorldCheckpoint {
     const header = object(value, '$');
     requireCheckpoint(header.format === CHECKPOINT_FORMAT, '$.format', 'unrecognized save format');
     if (typeof header.schemaVersion === 'number' && Number.isInteger(header.schemaVersion)
-        && header.schemaVersion !== CHECKPOINT_VERSION && header.schemaVersion !== 1) {
+        && header.schemaVersion !== CHECKPOINT_VERSION && header.schemaVersion !== 2 && header.schemaVersion !== 1) {
         throw new IncompatibleCheckpointError('Invalid checkpoint at $.schemaVersion: unsupported save version');
     }
     if (header.schemaVersion === 1) {
@@ -351,10 +391,10 @@ export function decodeWorldCheckpoint(input: unknown): ReadableWorldCheckpoint {
     if (typeof header.villageRevision === 'string' && header.villageRevision.startsWith('rules-2-')) {
         throw new IncompatibleCheckpointError('This save uses the unpublished M013.2 development format.');
     }
-    return envelope(value, '$');
+    return header.schemaVersion === 2 ? relationshipEnvelope(value, '$') : envelope(value, '$');
 }
 
-export function migrateLegacyWorld(legacy: LegacyCheckpoint): CheckpointWorld {
+export function normalizeLegacyWorld(legacy: LegacyCheckpoint): RelationshipCheckpointWorld {
     const { world } = legacy;
     const withAffinity = <T extends { context: object }>(request: T) => ({
         ...request, context: { ...request.context, actorAffinity: 'neutral' as const }
@@ -374,6 +414,16 @@ export function migrateLegacyWorld(legacy: LegacyCheckpoint): CheckpointWorld {
             events: world.journal.events.map(entry => entry.type === 'conversation_reply_spoken'
                 ? { ...entry, tone: null } : entry)
         }
+    };
+}
+
+export function initializeCheckpointMemories(world: RelationshipCheckpointWorld): CheckpointWorld {
+    return {
+        ...world,
+        memories: [],
+        replies: world.replies.map(({ request, draft }) => ({
+            request: { ...request, context: { ...request.context, memories: [] } }, draft
+        }))
     };
 }
 

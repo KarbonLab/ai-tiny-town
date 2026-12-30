@@ -274,6 +274,23 @@ describe('individual resident memories', () => {
         expect(store.snapshot()).toEqual(before);
     });
 
+    it('installs validated rows directly and retires all saved event IDs even if they had no memory', () => {
+        const original = new IndividualMemories(pair);
+        original.applySpokenReply(reply(2));
+        original.applySpokenReply(reply(7, { source: 'fallback', tick: 10 }));
+        const rows = structuredClone(original.snapshot());
+        const loaded = new IndividualMemories(pair);
+        loaded.restore(rows, 9, 12);
+        for (const id of [2, 7, 8]) {
+            loaded.applySpokenReply(reply(id, { tick: 10 }));
+        }
+        expect(loaded.snapshot()).toEqual(original.snapshot());
+        expect(Object.isFrozen(loaded.snapshot()[0].first)).toBe(true);
+        expect(loaded.snapshot()[0].first).not.toBe(rows[0].first);
+        loaded.applySpokenReply(reply(9, { tick: 12 }));
+        expect(loaded.snapshot()).toMatchObject([{ id: 2, importance: 5, latestReinforcement: { eventId: 9 } }]);
+    });
+
     it('qualifies 100 synthetic residents with sparse buckets and bounded counterpart reads', () => {
         const roster = Array.from({ length: 100 }, (_, index) => 'test-resident-' + index);
         const store = new IndividualMemories(roster);
