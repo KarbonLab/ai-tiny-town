@@ -5,6 +5,8 @@ import { DEFAULT_EMOTIONAL_STATE } from '../../shared/emotions';
 import { formatJournal, type JournalNames } from '../journal/formatJournal';
 import { formatTime } from '../../simulation/SimulationClock';
 import { VillageSession } from '../VillageSession';
+import { IndexedDbSaveSlot } from '../persistence/IndexedDbSaveSlot';
+import { PersistenceControls, type RestorePresentation } from '../persistence/PersistenceControls';
 import { CharacterView, createCharacterAnimations, queueCharacterSheets } from '../characters/CharacterView';
 import {
     CHARACTER_METADATA_KEY, CHARACTER_METADATA_URL, EXPRESSION_CHARACTER_CLIPS, TALK_CHARACTER_CLIPS,
@@ -41,6 +43,7 @@ export class TownScene extends Scene {
     private village?: VillageSession;
     private speed: Speed = 1;
     private hud?: DomHud;
+    private persistence?: PersistenceControls;
     private journalNames?: JournalNames;
     private journalSequence = -1;
     private readonly simulatedProvider = new SimulatedGreetingProvider();
@@ -76,18 +79,28 @@ export class TownScene extends Scene {
         return this.village.exportCheckpoint();
     }
 
-    restoreCheckpoint(input: unknown): void {
+    restoreCheckpoint(input: unknown): RestorePresentation {
         if (!this.village || !this.hud || !this.characters) {
             throw new Error('The village is not ready.');
         }
-        this.village.restoreCheckpoint(input);
-        this.journalSequence = -1;
-        this.notice = 'Restored village.';
-        this.hud.resetEmotionalEditor();
-        this.characters.clearSpeech();
-        this.characters.clearSelection();
-        this.refreshHud(true);
-        this.paths?.redraw(this.village.world.snapshot(), this.characters);
+        const previous = this.village.world;
+        try {
+            this.village.restoreCheckpoint(input);
+            this.journalSequence = -1;
+            this.notice = 'Restored village.';
+            this.hud.resetEmotionalEditor();
+            this.characters.clearSpeech();
+            this.characters.clearSelection();
+            this.refreshHud(true);
+            this.paths?.redraw(this.village.world.snapshot(), this.characters);
+            return 'restored';
+        } catch (error) {
+            if (this.village.world === previous) {
+                throw error;
+            }
+            console.error('Unable to refresh the restored village presentation.', error);
+            return 'presentation-failed';
+        }
     }
 
     private mapLoadFailure: string | undefined;
@@ -180,6 +193,11 @@ export class TownScene extends Scene {
             this.refreshHud();
         });
         this.createHud();
+        this.persistence = new PersistenceControls(
+            new IndexedDbSaveSlot(), this, (message) => window.confirm(message),
+            (view) => this.hud?.setPersistence(view)
+        );
+        void this.persistence.initialize();
         this.bindKeys();
         this.refreshHud();
         this.refreshOllamaHealth(true);
@@ -298,6 +316,9 @@ export class TownScene extends Scene {
                 }
             },
             reset: () => this.resetWorld(),
+            saveVillage: () => { void this.persistence?.save(); },
+            loadVillage: () => { void this.persistence?.load(); },
+            deleteSave: () => { void this.persistence?.remove(); },
             resetCamera: () => this.cameraControl.reset(),
             fitMap: () => this.cameraControl.fit(),
             toggleGrid: () => {
@@ -392,6 +413,8 @@ export class TownScene extends Scene {
     }
 
     private releaseHud(): void {
+        this.persistence?.dispose();
+        this.persistence = undefined;
         this.village?.dispose();
         this.village = undefined;
         this.healthAbort?.abort();

@@ -76,7 +76,7 @@ import {
 import { personalitySnapshotFor, type PersonalitySnapshot } from '../shared/personalities';
 import { elapsedSecondsAtTick, formatTime, SimulationClock, type SimulationTime } from './SimulationClock';
 import {
-    CHECKPOINT_FORMAT, CHECKPOINT_VERSION, decodeWorldCheckpoint, requireCheckpoint,
+    CHECKPOINT_FORMAT, CHECKPOINT_VERSION, decodeWorldCheckpoint, IncompatibleCheckpointError,
     type CheckpointWorld, type WorldCheckpoint
 } from './checkpointSchema';
 import { validateWorldCheckpoint } from './validateWorldCheckpoint';
@@ -232,8 +232,9 @@ export class World {
     static restoreCheckpoint(input: unknown, options?: WorldOptions): { world: World; runId: string } {
         const checkpoint = decodeWorldCheckpoint(input);
         const candidate = new World(options);
-        requireCheckpoint(checkpoint.villageRevision === candidate.compatibilityRevision(),
-            '$.villageRevision', 'save is incompatible with this village configuration or simulation rules');
+        if (checkpoint.villageRevision !== candidate.compatibilityRevision()) {
+            throw new IncompatibleCheckpointError('Invalid checkpoint at $.villageRevision: save is incompatible with this village configuration or simulation rules');
+        }
         validateWorldCheckpoint(checkpoint.world, {
             residents: candidate.initialCharacters,
             markers: candidate.markers,

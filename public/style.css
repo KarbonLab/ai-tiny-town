@@ -61,6 +61,33 @@ body {
     gap: 6px;
 }
 
+#persistence-controls {
+    min-width: 0;
+    align-items: center;
+    column-gap: 10px;
+}
+
+#save-status {
+    min-width: 0;
+    font-size: 12px;
+    color: #d8d2c4;
+    overflow-wrap: anywhere;
+}
+
+#save-feedback:not(:empty) {
+    display: block;
+    color: #f2f2f4;
+}
+
+#save-feedback[data-tone="error"] {
+    color: #ffae9d;
+}
+
+#persistence-controls button:focus-visible {
+    outline: 2px solid #e0c860;
+    outline-offset: 2px;
+}
+
 button {
     font: inherit;
     font-size: 13px;
@@ -76,7 +103,8 @@ button:disabled {
     cursor: default;
 }
 
-button.active {
+button.active,
+button.has-unapplied-changes {
     background: #e0c860;
     color: #000000;
     border-color: #e0c860;
@@ -320,6 +348,12 @@ canvas {
 
 #emotion-commands {
     margin: 8px 0 0;
+}
+
+#emotion-unapplied {
+    align-self: center;
+    color: #e0c860;
+    font-size: 12px;
 }
 
 #journal-list {

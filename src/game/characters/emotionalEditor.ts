@@ -1,5 +1,6 @@
 import {
     DEFAULT_EMOTIONAL_STATE,
+    emotionalStatesEqual,
     parseEmotionalEdit,
     type EmotionalState,
     type ResidentMood
@@ -74,6 +75,12 @@ export function emotionalApplyIntent(draft: EmotionalDraft): EmotionalApplyInten
         residentId: draft.residentId,
         edit: parsed.state
     };
+}
+
+/** Compare using the same normalization as Apply. An invalid draft is still unfinished. */
+export function hasUnappliedEmotionalChanges(draft: EmotionalDraft, applied: EmotionalState): boolean {
+    const intent = emotionalApplyIntent(draft);
+    return 'ok' in intent || !emotionalStatesEqual(intent.edit, applied);
 }
 
 export function emotionalResetIntent(draft: EmotionalDraft): { readonly residentId: string } {

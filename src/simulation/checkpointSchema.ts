@@ -11,9 +11,12 @@ export const CHECKPOINT_FORMAT = 'ai-tiny-town-world';
 export const CHECKPOINT_VERSION = 1;
 export const MAX_CHECKPOINT_BYTES = 4 * 1024 * 1024;
 
+export class InvalidCheckpointError extends Error {}
+export class IncompatibleCheckpointError extends InvalidCheckpointError {}
+
 export function requireCheckpoint(condition: unknown, path: string, message: string): asserts condition {
     if (!condition) {
-        throw new Error(`Invalid checkpoint at ${path}: ${message}`);
+        throw new InvalidCheckpointError(`Invalid checkpoint at ${path}: ${message}`);
     }
 }
 
@@ -297,13 +300,16 @@ export function decodeWorldCheckpoint(input: unknown): WorldCheckpoint {
         try {
             value = JSON.parse(input) as unknown;
         } catch {
-            throw new Error('Invalid checkpoint at $: malformed JSON');
+            throw new InvalidCheckpointError('Invalid checkpoint at $: malformed JSON');
         }
     }
     inspectJson(value);
     const header = object(value, '$');
     requireCheckpoint(header.format === CHECKPOINT_FORMAT, '$.format', 'unrecognized save format');
-    requireCheckpoint(header.schemaVersion === CHECKPOINT_VERSION, '$.schemaVersion', 'unsupported save version');
+    if (typeof header.schemaVersion === 'number' && Number.isInteger(header.schemaVersion)
+        && header.schemaVersion !== CHECKPOINT_VERSION) {
+        throw new IncompatibleCheckpointError('Invalid checkpoint at $.schemaVersion: unsupported save version');
+    }
     return envelope(value, '$');
 }
 
