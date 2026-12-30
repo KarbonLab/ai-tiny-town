@@ -1,4 +1,7 @@
-import { GREETING_TEXT_MAX, parseConversationReply, type ReplyTone } from '../shared/decisions';
+import {
+    GREETING_TEXT_MAX, parseConversationReply, recallFitsByteLimit, REPLY_MEMORY_LIMITS,
+    type RecalledMemory, type ReplyTone
+} from '../shared/decisions';
 import type { SimulationEvent } from './events';
 import { MAX_REPRESENTABLE_TICK, TICKS_PER_DAY } from './SimulationClock';
 
@@ -6,9 +9,9 @@ import { MAX_REPRESENTABLE_TICK, TICKS_PER_DAY } from './SimulationClock';
 export const MEMORY_LIMITS = Object.freeze({
     perResident: 24,
     perCounterpart: 4,
-    perReply: 3,
+    perReply: REPLY_MEMORY_LIMITS.count,
     quoteLength: GREETING_TEXT_MAX,
-    recallBytes: 768
+    recallBytes: REPLY_MEMORY_LIMITS.serializedBytes
 });
 
 /** World supplies these fields only after a reply is committed to speech. */
@@ -17,7 +20,7 @@ export type CommittedMemoryReply = Pick<
     'type' | 'id' | 'conversationId' | 'turn' | 'tick' | 'actorId' | 'targetId' | 'text' | 'source' | 'tone'
 >;
 
-type MemorySource = Exclude<CommittedMemoryReply['source'], 'fallback'>;
+type MemorySource = RecalledMemory['source'];
 
 interface MemoryEvidence {
     readonly eventId: number;
@@ -39,15 +42,8 @@ export interface IndividualMemory {
     readonly latestReinforcement: MemoryEvidence | null;
 }
 
-export type RecalledMemory = Readonly<Pick<IndividualMemory, 'text' | 'source' | 'tone'>>;
-
 export const MEMORY_BASE_IMPORTANCE = Object.freeze({ rules: 2, model: 4 });
 export const MAX_MEMORY_IMPORTANCE = 5;
-const utf8 = new TextEncoder();
-
-export function recallFitsByteLimit(memories: readonly RecalledMemory[]): boolean {
-    return utf8.encode(JSON.stringify(memories)).length <= MEMORY_LIMITS.recallBytes;
-}
 
 function lastObservation(memory: IndividualMemory): MemoryEvidence {
     return memory.latestReinforcement ?? memory.first;

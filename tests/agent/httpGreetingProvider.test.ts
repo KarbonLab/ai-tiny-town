@@ -226,6 +226,7 @@ describe('decision protocol health', () => {
 
     it.each([
         [current, 'ready'],
+        [{ ...legacy, protocolVersion: 1 }, 'incompatible'],
         [{ ...current, ollama: 'unreachable' }, 'ollama-unavailable'],
         [{ ...current, protocolVersion: DECISION_PROTOCOL_VERSION + 1 }, 'incompatible'],
         [legacy, 'legacy'],
@@ -246,6 +247,8 @@ describe('decision protocol health', () => {
         } });
         const signal = new AbortController().signal;
         expect((await provider.requestGreeting(greeting, signal)).status).toBe('failure');
+        provider.noteHealth(readDecisionHealth({ ...legacy, protocolVersion: 1 }));
+        expect(await provider.requestGreeting(greeting, signal)).toEqual({ status: 'failure', reason: 'decision protocol incompatible' });
         for (const status of ['legacy', 'incompatible', 'invalid', 'unreachable'] as const) {
             provider.noteHealth({ status });
             expect((await provider.requestGreeting(greeting, signal)).status).toBe('failure');

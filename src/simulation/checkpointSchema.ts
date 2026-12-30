@@ -1,4 +1,4 @@
-import { parseConversationReply, parseGreetingReply, RELATIONSHIP_BANDS, REPLY_TONES } from '../shared/decisions';
+import { parseConversationReply, parseGreetingReply, recallFitsByteLimit, RELATIONSHIP_BANDS, REPLY_TONES } from '../shared/decisions';
 import { parseEmotionalEdit, RESIDENT_MOODS } from '../shared/emotions';
 import { FACING_DIRECTIONS } from './characters';
 import { CONVERSATION_ACTIVE_PHASES, CONVERSATION_INTERRUPTION_REASONS } from './conversations';
@@ -6,7 +6,7 @@ import { ROUTE_CANCEL_REASONS, type SimulationEvent } from './events';
 import { GREETING_MODES, GREETING_REJECTION_REASONS } from './greetings';
 import { SCHEDULE_ACTIVITY_TYPES } from './schedules';
 import { MAX_REPRESENTABLE_TICK } from './SimulationClock';
-import { MAX_MEMORY_IMPORTANCE, MEMORY_LIMITS, recallFitsByteLimit } from './individualMemories';
+import { MAX_MEMORY_IMPORTANCE, MEMORY_LIMITS } from './individualMemories';
 
 export const CHECKPOINT_FORMAT = 'ai-tiny-town-world';
 export const CHECKPOINT_VERSION = 3;

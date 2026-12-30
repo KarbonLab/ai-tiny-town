@@ -23,14 +23,15 @@ it.skipIf(process.platform !== 'win32')('guards Windows launcher reuse and keeps
         $legacy = [pscustomobject]@{ok=$true; providerId='ollama'; model=$ModelName; ollama='reachable'; ollamaBaseUrl=$OllamaBase}
         if ((Get-DecisionProtocolStatus $legacy) -ne 'legacy') { throw 'Expected legacy' }
         if ((Get-DecisionProtocolStatus $null) -ne 'unreachable') { throw 'Expected unreachable' }
-        $legacy | Add-Member -NotePropertyName protocolVersion -NotePropertyValue ((Get-DecisionProtocolVersion)+1)
-        if ((Get-DecisionProtocolStatus $legacy) -ne 'incompatible') { throw 'Expected mismatch' }
+        if ((Get-DecisionProtocolVersion) -ne 2) { throw 'Expected decision protocol 2' }
+        $legacy | Add-Member -NotePropertyName protocolVersion -NotePropertyValue 1
+        if ((Get-DecisionProtocolStatus $legacy) -ne 'incompatible') { throw 'Expected protocol 1 mismatch' }
         $legacy.protocolVersion = [string](Get-DecisionProtocolVersion)
         if ((Get-DecisionProtocolStatus $legacy) -ne 'invalid') { throw 'Expected invalid type' }
         $legacy.protocolVersion = Get-DecisionProtocolVersion
         $legacy.ollama = 'unreachable'
         if (-not (Test-DecisionSettings $legacy)) { throw 'Expected protocol compatibility while Ollama is unavailable' }
-        $legacy.protocolVersion = (Get-DecisionProtocolVersion)+1
+        $legacy.protocolVersion = 1
         function Sync-Owned($state) {}
         function Test-DecisionHealth { return $legacy }
         function Test-PortOpen($port) { throw 'Startup continued past the incompatible health check' }
