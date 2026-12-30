@@ -43,6 +43,7 @@ Currently implemented:
 - Brief Happy and Angry expressions for all three residents
 - Personality profiles used for dialogue wording
 - Editable moods, intensity, and a short personal opinion
+- A single browser-local village save slot (unreleased)
 - An inspector, activity labels, map overlays, and clock controls
 - Three conversation modes: **Rules**, **Simulated**, and **Ollama**
 
@@ -56,7 +57,6 @@ Not implemented, and not part of this preview:
 
 - Persistent agent memory
 - Relationships that change over time
-- Saved world state
 - LLM movement or schedule decisions
 - A backend simulation server or SQLite persistence
 
@@ -234,6 +234,16 @@ npm run build
 
 At 1x the world advances 10 ticks per real second. Each tick is 15 simulated seconds, so one real second is 2 minutes 30 seconds of village time. A full day takes 9 minutes 36 seconds. At 10x a day takes 57.6 seconds.
 
+### Save and load
+
+The toolbar holds one browser-local village save. **Save** captures the current tick and authoritative village state while the game is running or paused. Confirm before replacing an existing save. The slot shows its saved day, time, tick, and local save timestamp.
+
+**Load** asks before replacing the current village. The restored village opens paused at the saved tick. Use **Step** to advance one tick or **Play** to resume. **Delete Save** removes the saved checkpoint after confirmation and leaves the live village in place.
+
+**Reset** starts a new run and keeps the saved checkpoint. A page refresh also starts the regular initial village and displays any existing save for explicit loading.
+
+The slot uses IndexedDB and belongs to the current browser profile and origin, including the scheme, host, and port. Clearing site data removes it. Browser storage permissions and quota can prevent saving. If another tab changes the slot, review the updated save before retrying an overwrite or deletion. Loading requires a supported checkpoint version and a compatible village configuration. Exportable save files and cloud sync are outside this preview.
+
 ### Map and inspection
 
 | Action | Button | Key |
@@ -247,7 +257,7 @@ At 1x the world advances 10 ticks per real second. Each tick is 15 simulated sec
 | Daily schedules | `Schedule` | |
 | Activity labels | `Activities` | |
 
-Click a resident to inspect them. The inspector can send that resident to a destination, and it can edit mood, intensity, and opinion while the village is paused. The journal lists recent simulation events.
+Click a resident to inspect them. The inspector can send that resident to a destination. To edit mood, intensity, or opinion, pause the village and use **Apply** to commit the change. An amber Apply button and **Unapplied changes** indicate that the editor still holds a draft. Save captures the applied values. The journal lists recent simulation events.
 
 Map editing is described in [`docs/TILED.md`](docs/TILED.md). After changing `maps/village.tmx`, export with `npm run map:export`. That command needs Tiled installed.
 
@@ -306,7 +316,7 @@ Confirm `public/assets/maps/village.json` exists. If you edited the `.tmx` file,
 ## Known limitations
 
 - Experimental preview. Expect rough edges.
-- Three residents, one village, no save files.
+- Three residents, one village, and one save slot per browser profile and origin.
 - Walking sprites can pass through each other.
 - Moods do not change on their own.
 - Conversation text is capped at 60 characters.
@@ -316,12 +326,11 @@ Confirm `public/assets/maps/village.json` exists. If you edited the `.tmx` file,
 
 ## Planned experiments
 
-The next major development direction is persistent village state, individual
-relationships, and compact individual memories.
+The next major development direction is individual relationships and compact
+individual memories, building on the browser-local persistence foundation.
 
 These later directions are planned, not current features:
 
-- Persistent village state
 - Individual relationships and compact memories
 - Needs, motivations, and autonomous decisions
 - Village economy and player influence

@@ -5,14 +5,13 @@ dates.
 
 ## Completed
 
-The current public release is **v0.1.0 Experimental Preview**. It already
-includes:
+The **v0.1.0 Experimental Preview** established the core simulation.
 
 - A deterministic village simulation.
 - Daily schedules and encounters.
 - Personalities, emotions, and local LLM conversations.
 
-The **v0.1.1 release candidate, Bringing the Village to Life**, adds speaker
+The **v0.1.1 prerelease, Bringing the Village to Life**, adds speaker
 animations, occupational poses for the three residents, and one-shot Happy
 and Angry gestures. The occupational clips depict existing activities. The
 decorative anvil has no collision footprint, and talk and expression clips
@@ -21,12 +20,19 @@ cover down, left, and right.
 The simulation remains authoritative. A language model may suggest spoken
 lines. Rules mode runs without a model.
 
+## Unreleased
+
+The browser-local persistence foundation adds one save slot per origin and
+browser profile. Save, Load, and Delete Save are explicit actions. Loading
+restores a compatible checkpoint paused. Reset and refresh keep the saved slot
+available for a later explicit load. This work is intended for a future v0.2.0
+release together with individual relationships and compact memories.
+
 ## Planned
 
-Persistence, individual relationships, and compact memories are the next major
-development direction.
+Individual relationships and compact memories build on that persistence
+foundation.
 
-- Persistent village state.
 - Individual relationships.
 - Compact individual memories.
 - Emotional influence between residents.

@@ -29,6 +29,17 @@
             <article class="document">
 <h1 id="changelog">Changelog</h1>
 <p>All notable public changes to AI Tiny Town are recorded here.</p>
+<h2 id="unreleased">Unreleased</h2>
+<ul>
+<li>Added one browser-local village save slot with explicit Save, Load, and
+Delete Save controls. The slot displays its saved tick, in-game time, and
+local timestamp. Revisions detect changes from another tab.</li>
+<li>Load restores the saved village paused. Step or Play releases the restored
+inference host. Reset keeps the saved checkpoint, and refresh shows the
+saved slot while starting the initial village.</li>
+<li>The emotional inspector marks unapplied changes and highlights Apply.
+Save captures the resident&#39;s applied emotional state.</li>
+</ul>
 <h2 id="v011--bringing-the-village-to-life-release-candidate">v0.1.1 — Bringing the Village to Life (release candidate)</h2>
 <ul>
 <li><p>The current speaker animates during visible lines in Rules, Simulated, and
