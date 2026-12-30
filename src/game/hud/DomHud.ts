@@ -86,6 +86,7 @@ export class DomHud {
     private providerKey = '';
     private noticeKey = '';
     private inspectorKey = '';
+    private relationshipsKey = '';
     private flagsKey = '';
     private emotionalDraft: EmotionalDraft | null = null;
     private appliedEmotion: EmotionalState | null = null;
@@ -230,6 +231,7 @@ export class DomHud {
         }
         this.paintTimeline(state.inspection);
         this.paintPersonality(state.inspection);
+        this.paintRelationships(state.inspection);
         this.paintEmotionalState(state.inspection);
         const destination = document.getElementById('destination-button');
         if (destination) {
@@ -529,6 +531,29 @@ export class DomHud {
         const collapsed = panel.classList.toggle('collapsed');
         button.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
         window.dispatchEvent(new Event('resize'));
+    }
+
+    private paintRelationships(inspection: ResidentInspection): void {
+        const list = document.getElementById('inspector-relationship-rows');
+        if (!list) {
+            return;
+        }
+        const key = JSON.stringify([inspection.name, inspection.relationships]);
+        if (key === this.relationshipsKey) {
+            return;
+        }
+        this.relationshipsKey = key;
+        setText('inspector-relationship-perspective', `From ${inspection.name} toward other residents`);
+        const rows = inspection.relationships.flatMap((row) => {
+            const name = document.createElement('dt');
+            name.textContent = row.name;
+            const value = document.createElement('dd');
+            value.dataset.band = row.band;
+            value.textContent = `${row.score} · ${row.band[0].toUpperCase()}${row.band.slice(1)}`;
+            return [name, value];
+        });
+        list.replaceChildren(...rows);
+        setText('inspector-relationship-empty', rows.length === 0 ? 'No other residents.' : '');
     }
 
     private paintPersonality(inspection: ResidentInspection): void {

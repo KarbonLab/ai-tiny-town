@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { formatJournal, formatJournalLine, type JournalNames } from '../../src/game/journal/formatJournal';
 import type { SimulationEvent } from '../../src/simulation/events';
+import { World, type WorldOptions } from '../../src/simulation/World';
 import { TICKS_PER_DAY } from '../../src/simulation/SimulationClock';
 
 const names: JournalNames = {
@@ -223,7 +224,7 @@ describe('formatJournal', () => {
             id: 19,
             tick: 1167,
             type: 'conversation_reply_spoken',
-            tone: 'neutral',
+            tone: 'friendly',
             conversationId: 1,
             encounterId: 3,
             turn: 2,
@@ -238,7 +239,7 @@ describe('formatJournal', () => {
             requestedTick: 1167,
             appliedTick: 1167,
             relatedIds: ['farmer', 'blacksmith']
-        }), pairNames)).toBe('Day 1  12:51:45  Arthur to Oliver (rules reply): "Good to see you."');
+        }), pairNames)).toBe('Day 1  12:51:45  Arthur replied to Oliver (Rules · Friendly): "Good to see you."');
         expect(formatJournalLine(event({
             id: 20,
             tick: 1210,
@@ -312,5 +313,100 @@ describe('formatJournal', () => {
             'Day 1  08:01:00  Oliver arrived at Farm',
             'Day 1  08:00:00  Schedule on'
         ]);
+    });
+});
+
+describe('committed reply and relationship journal entries', () => {
+    const residents: Record<string, string> = { farmer: 'Oliver', merchant: 'Clara', blacksmith: 'Arthur' };
+    const journalNames = { ...names, resident: (id: string) => residents[id] ?? id };
+    const reply = {
+        id: 7,
+        tick: 30,
+        type: 'conversation_reply_spoken',
+        tone: 'neutral',
+        conversationId: 1,
+        encounterId: 3,
+        turn: 2,
+        requestId: 'reply:1:1:2:1',
+        actorId: 'blacksmith',
+        targetId: 'farmer',
+        locationId: 'inn',
+        text: "I don't have time for pleasantries, Oliver.",
+        source: 'model',
+        providerId: 'ollama',
+        model: 'qwen2.5:3b',
+        requestedTick: 13,
+        appliedTick: 30,
+        relatedIds: ['farmer', 'blacksmith']
+    } satisfies SimulationEvent;
+
+    it.each([
+        ['friendly', 'Friendly'], ['neutral', 'Neutral'], ['unpleasant', 'Unpleasant']
+    ] as const)('shows the stored %s tone with the same spoken words', (tone, label) => {
+        expect(formatJournalLine({ ...reply, tone }, journalNames))
+            .toBe(`Day 1  08:07:30  Arthur replied to Oliver (Ollama · ${label}): "${reply.text}"`);
+    });
+
+    it('labels fallback by the committed source even though the provider is Rules', () => {
+        const fallback = { ...reply, source: 'fallback', providerId: 'rules', model: null, text: 'Good to see you.' } as const;
+        expect(formatJournalLine(fallback, journalNames))
+            .toBe('Day 1  08:07:30  Arthur replied to Oliver (Fallback · Neutral): "Good to see you."');
+    });
+
+    it('leaves historical replies readable without adding a tone label', () => {
+        expect(formatJournalLine({ ...reply, tone: null }, journalNames))
+            .toBe(`Day 1  08:07:30  Arthur replied to Oliver (Ollama): "${reply.text}"`);
+    });
+
+    it.each([
+        [0, 1, 'friendly', 'Friendly', '0 → +1 (change +1)'],
+        [1, 0, 'unpleasant', 'Unpleasant', '+1 → 0 (change -1)']
+    ] as const)('formats the change from %i to %i separately from the spoken direction', (previousScore, score, tone, label, summary) => {
+        const change: SimulationEvent = {
+            id: 8, tick: 30, type: 'relationship_changed', fromId: 'farmer', toId: 'blacksmith',
+            previousScore, score, spokenEventId: reply.id, relatedIds: ['farmer', 'blacksmith']
+        };
+        expect(formatJournal([{ ...reply, tone }, change], journalNames)).toEqual([
+            `Day 1  08:07:30  Relationship from Oliver toward Arthur: ${summary}`,
+            `Day 1  08:07:30  Arthur replied to Oliver (Ollama · ${label}): "${reply.text}"`
+        ]);
+    });
+
+    const options: WorldOptions = {
+        markers: [
+            { locationId: 'inn', x: 48, y: 32 },
+            { locationId: 'gate', x: 200, y: 32 },
+            { locationId: 'spawn_farmer', x: 48, y: 32, category: 'spawn' },
+            { locationId: 'spawn_merchant', x: 52, y: 32, category: 'spawn' },
+            { locationId: 'spawn_blacksmith', x: 56, y: 32, category: 'spawn' }
+        ],
+        walk: { width: 16, height: 6, tileWidth: 16, tileHeight: 16, blocked: Array<boolean>(96).fill(false) }
+    };
+    const fixtures = import.meta.glob<string>('../simulation/fixtures/m012-*.json', {
+        query: '?raw', import: 'default', eager: true
+    });
+
+    it('renders a restored v1 Rules reply with its source and no added tone', () => {
+        const { world } = World.restoreCheckpoint(fixtures['../simulation/fixtures/m012-rules-spoken.json'], options);
+        expect(formatJournal(world.events(), journalNames))
+            .toContain('Day 1  08:07:30  Clara replied to Oliver (Rules): "Good to see you."');
+    });
+
+    it('preserves a committed tone and exactly one directed change in the restored v2 journal', () => {
+        const external = { ...options, greetingMode: 'external' } satisfies WorldOptions;
+        const { world, runId } = World.restoreCheckpoint(fixtures['../simulation/fixtures/m012-pending-reply.json'], external);
+        const { requestId, sessionId, conversationId, encounterId, turn, actorId, targetId } = world.replyRequests()[0];
+        expect(world.submitReply({
+            requestId, sessionId, conversationId, encounterId, turn, actorId, targetId,
+            action: 'reply', text: 'Please leave me alone.', tone: 'unpleasant', providerId: 'ollama', model: 'qwen2.5:3b'
+        }).ok).toBe(true);
+        world.advance(17);
+        const restored = World.restoreCheckpoint(world.exportCheckpoint(runId), external).world;
+        expect(formatJournal(restored.events(), journalNames)).toEqual(formatJournal(world.events(), journalNames));
+        expect(formatJournal(restored.events(), journalNames).slice(0, 2)).toEqual([
+            'Day 1  08:07:30  Relationship from Oliver toward Clara: 0 → -1 (change -1)',
+            'Day 1  08:07:30  Clara replied to Oliver (Ollama · Unpleasant): "Please leave me alone."'
+        ]);
+        expect(restored.events().filter(event => event.type === 'relationship_changed')).toHaveLength(1);
     });
 });

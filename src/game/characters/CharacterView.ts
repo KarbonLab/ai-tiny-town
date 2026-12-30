@@ -15,6 +15,7 @@ import { isRequiredCharacterClip, validateCharacterStrip, type CharacterClip, ty
 import {
     executedActivityLabel,
     inspectResident,
+    inspectRelationships,
     type InspectionPlace,
     type ResidentAwareness,
     type ResidentInspection
@@ -148,7 +149,7 @@ export class CharacterView {
         this.showNotice(this.commands.stop(this.selectedId).message);
     }
 
-    currentInspection(): ResidentInspection | null {
+    currentInspection(score: (fromId: string, toId: string) => number): ResidentInspection | null {
         const snapshot = this.latest;
         if (!snapshot || !this.selectedId) {
             return null;
@@ -164,7 +165,8 @@ export class CharacterView {
             this.locationNames,
             this.places,
             this.awarenessFor(character.id, snapshot),
-            this.emotionalLookup(character.id)
+            this.emotionalLookup(character.id),
+            inspectRelationships(character.id, snapshot.characters, (toId) => score(character.id, toId))
         );
     }
 

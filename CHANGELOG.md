@@ -4,6 +4,17 @@ All notable public changes to AI Tiny Town are recorded here.
 
 ## Unreleased
 
+- Added directed relationships and a read-only section in the resident
+  inspector with signed scores and Wary, Neutral, or Warm bands.
+- Spoken replies can change how the listener feels toward the speaker.
+  Rules replies are friendly and deadline fallbacks are neutral. Model
+  replies include a validated tone label alongside the text.
+- Saves preserve relationship scores and accepted reply tones. Compatible
+  schema v1 saves load with neutral relationships and can be upgraded on
+  the next confirmed Save.
+- The journal shows committed reply sources and recorded tones. Relationship
+  entries show the listener-to-speaker direction, scores, and signed change.
+
 - Added one browser-local village save slot with explicit Save, Load, and
   Delete Save controls. The slot displays its saved tick, in-game time, and
   local timestamp. Revisions detect changes from another tab.

@@ -43,6 +43,7 @@ Currently implemented:
 - Brief Happy and Angry expressions for all three residents
 - Personality profiles used for dialogue wording
 - Editable moods, intensity, and a short personal opinion
+- Directed relationships that change through conversation (unreleased)
 - A single browser-local village save slot (unreleased)
 - An inspector, activity labels, map overlays, and clock controls
 - Three conversation modes: **Rules**, **Simulated**, and **Ollama**
@@ -56,7 +57,6 @@ Rules mode is the default and does not need a language model. The page still pol
 Not implemented, and not part of this preview:
 
 - Persistent agent memory
-- Relationships that change over time
 - LLM movement or schedule decisions
 - A backend simulation server or SQLite persistence
 
@@ -244,6 +244,10 @@ The toolbar holds one browser-local village save. **Save** captures the current 
 
 The slot uses IndexedDB and belongs to the current browser profile and origin, including the scheme, host, and port. Clearing site data removes it. Browser storage permissions and quota can prevent saving. If another tab changes the slot, review the updated save before retrying an overwrite or deletion. Loading requires a supported checkpoint version and a compatible village configuration. Exportable save files and cloud sync are outside this preview.
 
+Compatible schema v1 saves load with neutral relationships. Loading keeps
+the original slot. Confirm the upgrade on the next Save to store the current
+format, which older builds cannot read.
+
 ### Map and inspection
 
 | Action | Button | Key |
@@ -257,7 +261,22 @@ The slot uses IndexedDB and belongs to the current browser profile and origin, i
 | Daily schedules | `Schedule` | |
 | Activity labels | `Activities` | |
 
-Click a resident to inspect them. The inspector can send that resident to a destination. To edit mood, intensity, or opinion, pause the village and use **Apply** to commit the change. An amber Apply button and **Unapplied changes** indicate that the editor still holds a draft. Save captures the applied values. The journal lists recent simulation events.
+Click a resident to inspect them. The inspector can send that resident to a destination. To edit mood, intensity, or opinion, pause the village and use **Apply** to commit the change. An amber Apply button and **Unapplied changes** indicate that the editor still holds a draft. Save captures the applied values. The journal shows who spoke to whom, the reply source, and the recorded tone when available. A separate relationship entry shows the direction, old and new scores, and the signed change. For example, when Arthur replies to Oliver, a score change is listed from Oliver toward Arthur.
+
+#### Relationships
+
+The read-only **Relationships** section shows how the selected resident feels
+toward each other resident. Each direction has its own score. Scores start
+at 0 and range from -10 to +10. Bands are **Wary** (-10 to -3), **Neutral**
+(-2 to +2), and **Warm** (+3 to +10).
+
+When a reply is spoken, a friendly reply adds one point to the listener's
+score toward the speaker, a neutral reply leaves it alone, and an unpleasant
+reply subtracts one point. Rules replies are friendly. Timeout and rejected
+model responses use a neutral fallback. Greetings leave scores alone.
+Ollama can suggest a tone label for its reply. The label can misread the
+words even when it passes validation. Save and Load preserve the scores,
+and Reset starts them at 0.
 
 Map editing is described in [`docs/TILED.md`](docs/TILED.md). After changing `maps/village.tmx`, export with `npm run map:export`. That command needs Tiled installed.
 
@@ -322,16 +341,16 @@ Confirm `public/assets/maps/village.json` exists. If you edited the `.tmx` file,
 - Conversation text is capped at 60 characters.
 - Live model conversations are reliable mainly at 1x.
 - A production static build cannot call the decision server.
-- Persistent memory, relationships, and LLM action planning are unfinished.
+- Persistent individual memories and LLM action planning are unfinished.
 
 ## Planned experiments
 
-The next major development direction is individual relationships and compact
-individual memories, building on the browser-local persistence foundation.
+Compact individual memories are planned for v0.2.0 alongside the browser-local
+persistence and relationship features in the current development build.
 
 These later directions are planned, not current features:
 
-- Individual relationships and compact memories
+- Compact individual memories
 - Needs, motivations, and autonomous decisions
 - Village economy and player influence
 - More activity animations and furniture interactions, including eating and sleeping

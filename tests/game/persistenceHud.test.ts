@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { inspectRelationships, type ResidentRelationshipView } from '../../src/game/characters/residentInspector';
 import { DomHud, isHudKeyboardTarget, type HudHandlers } from '../../src/game/hud/DomHud';
 import type { PersistenceView } from '../../src/game/persistence/PersistenceControls';
 import { DEFAULT_EMOTIONAL_STATE, moodLabel, type EmotionalState } from '../../src/shared/emotions';
@@ -21,6 +22,9 @@ function hudFixture() {
         textContent = '';
         hidden = false;
         value = '';
+
+        children: ElementDouble[] = [];
+        readonly replaceChildren = vi.fn((...children: ElementDouble[]) => { this.children = children; });
 
         constructor(readonly id = '') {}
     }
@@ -73,15 +77,20 @@ function hudFixture() {
     const mood = new SelectDouble('emotion-mood');
     const opinion = new InputDouble('emotion-opinion');
     const indicator = new ElementDouble('emotion-unapplied');
+    const relationshipRows = new ElementDouble();
+    const perspective = new ElementDouble();
     const nodes: Record<string, unknown> = {
         app: root, 'save-summary': summary, 'save-feedback': feedback,
         'inspector-empty': new ElementDouble(), 'inspector-details': new ElementDouble(),
+        'inspector-relationship-rows': relationshipRows,
+        'inspector-relationship-perspective': perspective,
         'emotion-mood': mood, 'emotion-opinion': opinion, 'emotion-unapplied': indicator
     };
     vi.stubGlobal('document', {
         body,
         get activeElement() { return activeElement; },
-        getElementById: (id: string) => nodes[id] ?? null
+        getElementById: (id: string) => nodes[id] ?? null,
+        createElement: (tag: string) => new ElementDouble(tag)
     });
     const handlers = {
         saveVillage: vi.fn(), loadVillage: vi.fn(), deleteSave: vi.fn(),
@@ -91,7 +100,7 @@ function hudFixture() {
     return {
         hud: new DomHud(handlers as unknown as HudHandlers),
         handlers, save, load, remove, summary, feedback, body,
-        apply, reset, mood, opinion, indicator,
+        apply, reset, mood, opinion, indicator, relationshipRows, perspective,
         click: (button: ButtonDouble) => listeners.get('click')?.({ target: button }),
         edit: (field: ElementDouble, value: string) => {
             field.value = value;
@@ -146,11 +155,12 @@ describe('persistence HUD with a DOM double', () => {
     });
 });
 
-function inspect(hud: DomHud, residentId: string, state: EmotionalState = DEFAULT_EMOTIONAL_STATE): void {
+function inspect(hud: DomHud, residentId: string, state: EmotionalState = DEFAULT_EMOTIONAL_STATE,
+    relationships: readonly ResidentRelationshipView[] = [], cursor = 0): void {
     hud.setInspector({
         inspection: {
             residentId, name: residentId, occupation: 'Resident', fields: [], lines: [], timeline: [],
-            cursor: 0, personality: null, emotionalState: { ...state, moodLabel: moodLabel(state.mood) }
+            cursor, personality: null, relationships, emotionalState: { ...state, moodLabel: moodLabel(state.mood) }
         },
         destinationLabel: 'To: —',
         commandsEnabled: true
@@ -227,5 +237,89 @@ describe('emotional inspector HUD with a DOM double', () => {
             DEFAULT_EMOTIONAL_STATE,
             { mood: 'happy', intensity: 0, opinion: 'The forge is ready.' }
         ]);
+    });
+});
+
+describe('relationship inspector HUD', () => {
+    it('renders only the selected resident perspective with read-only signed rows and preserves emotional edits', () => {
+        const { hud, relationshipRows, perspective, opinion, edit, indicator, apply } = hudFixture();
+        const roster = [
+            { id: 'a', name: 'Arthur' }, { id: 'b', name: 'Oliver' },
+            { id: 'c', name: 'Clara' }, { id: 'd', name: 'Fourth resident' }
+        ];
+        const lookup = vi.fn((id: string) => id === 'b' ? 10 : id === 'c' ? -3 : 0);
+        const rows = inspectRelationships('a', roster, lookup);
+        expect(lookup.mock.calls).toEqual([['b'], ['c'], ['d']]);
+        inspect(hud, 'Arthur', undefined, rows);
+        edit(opinion, 'A draft to keep while the village changes.');
+        expect(perspective.textContent).toBe('From Arthur toward other residents');
+        expect(relationshipRows.children.map(node => [node.id, node.textContent])).toEqual([
+            ['dt', 'Oliver'], ['dd', '+10 · Warm'],
+            ['dt', 'Clara'], ['dd', '-3 · Wary'],
+            ['dt', 'Fourth resident'], ['dd', '0 · Neutral']
+        ]);
+        inspect(hud, 'Arthur', undefined, rows, 0.1);
+        expect(relationshipRows.replaceChildren).toHaveBeenCalledOnce();
+        expect(indicator.textContent).toBe('Unapplied changes');
+        expect(apply.classList.toggle).toHaveBeenLastCalledWith('has-unapplied-changes', true);
+        expect(opinion.value).toBe('A draft to keep while the village changes.');
+
+        inspect(hud, 'Oliver', undefined, inspectRelationships('b', roster, () => 0));
+        expect(perspective.textContent).toBe('From Oliver toward other residents');
+        expect(relationshipRows.children.slice(0, 2).map(node => node.textContent)).toEqual(['Arthur', '0 · Neutral']);
+        expect(indicator.textContent).toBe('');
+    });
+
+    it('presents committed scores, reset and checkpoint adoption including genuine v1 migration', () => {
+        const options = {
+            markers: [
+                { locationId: 'inn', x: 48, y: 32 },
+                { locationId: 'gate', x: 200, y: 32 },
+                { locationId: 'spawn_farmer', x: 48, y: 32, category: 'spawn' },
+                { locationId: 'spawn_merchant', x: 52, y: 32, category: 'spawn' },
+                { locationId: 'spawn_blacksmith', x: 56, y: 32, category: 'spawn' }
+            ],
+            walk: { width: 16, height: 6, tileWidth: 16, tileHeight: 16, blocked: Array<boolean>(96).fill(false) }
+        };
+        const { hud, relationshipRows } = hudFixture();
+        const render = (world: World, id: string) => {
+            const roster = world.snapshot().characters;
+            const resident = roster.find(character => character.id === id)!;
+            inspect(hud, resident.name, world.emotionalState(id),
+                inspectRelationships(id, roster, to => world.relationshipScore(id, to)));
+            return relationshipRows.children.map(child => child.textContent);
+        };
+        const world = new World(options);
+        world.goTo('farmer', 'inn');
+        world.goTo('merchant', 'inn');
+        const older = world.exportCheckpoint('inspector-run');
+        expect(render(world, 'farmer')).toEqual(['Clara', '0 · Neutral', 'Arthur', '0 · Neutral']);
+        world.advance(30);
+        expect(render(world, 'farmer')).toEqual(['Clara', '+1 · Neutral', 'Arthur', '0 · Neutral']);
+        expect(render(world, 'merchant')).toEqual(['Oliver', '0 · Neutral', 'Arthur', '0 · Neutral']);
+        const newer = world.exportCheckpoint('inspector-run');
+        world.setGreetingMode('external');
+        expect(render(world, 'farmer')[1]).toBe('+1 · Neutral');
+        world.reset();
+        expect(render(world, 'farmer')[1]).toBe('0 · Neutral');
+        expect(render(World.restoreCheckpoint(newer, options).world, 'farmer')[1]).toBe('+1 · Neutral');
+        expect(render(World.restoreCheckpoint(older, options).world, 'farmer')[1]).toBe('0 · Neutral');
+
+        const [fixture] = Object.values(import.meta.glob<string>(
+            '../simulation/fixtures/m012-rules-spoken.json', { query: '?raw', import: 'default', eager: true }
+        ));
+        expect(render(World.restoreCheckpoint(fixture, options).world, 'farmer')[1]).toBe('0 · Neutral');
+
+        const [pendingFixture] = Object.values(import.meta.glob<string>(
+            '../simulation/fixtures/m012-pending-reply.json', { query: '?raw', import: 'default', eager: true }
+        ));
+        const external = World.restoreCheckpoint(pendingFixture, { ...options, greetingMode: 'external' }).world;
+        const { requestId, sessionId, conversationId, encounterId, turn, actorId, targetId } = external.replyRequests()[0];
+        expect(external.submitReply({ requestId, sessionId, conversationId, encounterId, turn, actorId, targetId,
+            action: 'reply', text: 'Leave me be.', tone: 'unpleasant', providerId: 'fixture', model: null }).ok).toBe(true);
+        expect(render(external, targetId)[1]).toBe('0 · Neutral');
+        external.advance(17);
+        expect(render(external, targetId)[1]).toBe('-1 · Neutral');
+        expect(render(external, actorId)[1]).toBe('0 · Neutral');
     });
 });
