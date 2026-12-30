@@ -155,6 +155,14 @@ type SimulationEventBody =
         readonly spokenCount: number;
     }
     | {
+        readonly type: 'relationship_changed';
+        readonly fromId: string;
+        readonly toId: string;
+        readonly previousScore: number;
+        readonly score: number;
+        readonly spokenEventId: number;
+    }
+    | {
         readonly type: 'emotional_state_changed';
         readonly actorId: string;
         readonly mood: ResidentMood;
@@ -191,7 +199,7 @@ export class EventHistory {
         this.limit = limit;
     }
 
-    record(tick: number, input: SimulationEventInput): void {
+    record(tick: number, input: SimulationEventInput): number {
         const relatedIds = input.relatedIds !== undefined && input.relatedIds.length > 0
             ? Object.freeze(input.relatedIds.slice())
             : NO_RELATIONS;
@@ -206,6 +214,7 @@ export class EventHistory {
         if (this.items.length > this.limit) {
             this.items.shift();
         }
+        return event.id;
     }
 
     /** Frozen chronological copy. Later records do not change an entry already stored. */

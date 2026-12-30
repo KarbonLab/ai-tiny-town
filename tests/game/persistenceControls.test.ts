@@ -81,7 +81,9 @@ function setup(session = makeSession(), slot = new SlotDouble(), presentation: R
 }
 
 function storedCheckpoint(slot: SlotDouble): WorldCheckpoint {
-    return decodeWorldCheckpoint((slot.snapshot.saved as SavedCheckpoint).checkpoint);
+    const save = decodeWorldCheckpoint((slot.snapshot.saved as SavedCheckpoint).checkpoint);
+    if (save.schemaVersion !== 2) throw new Error('Expected a v2 save');
+    return save;
 }
 
 describe('persistence controls with a storage double and a live village session', () => {
@@ -252,7 +254,7 @@ describe('persistence controls with a storage double and a live village session'
 
     it.each([
         ['malformed JSON', () => '{', 'checkpoint is invalid', false],
-        ['unsupported version', (save: WorldCheckpoint) => JSON.stringify({ ...save, schemaVersion: 2 }), 'incompatible', false],
+        ['unsupported version', (save: WorldCheckpoint) => JSON.stringify({ ...save, schemaVersion: 3 }), 'incompatible', false],
         ['incompatible village', (save: WorldCheckpoint) => JSON.stringify({ ...save, villageRevision: 'another-village' }), 'incompatible', true],
         ['invalid simulation data', (save: WorldCheckpoint) => {
             save.world.journal.nextEventId += 10;
@@ -360,4 +362,38 @@ describe('persistence controls with a storage double and a live village session'
             expect.objectContaining({ requestId: reply.requestId, text: 'Saved draft.', appliedTick: reply.earliestSpeechTick })
         ]);
     });
+});
+
+it('keeps a genuine legacy slot intact until a confirmed save wins the revision check', async () => {
+    const [fixture] = Object.values(import.meta.glob<string>(
+        '../simulation/fixtures/m012-accepted-reply.json', { query: '?raw', import: 'default', eager: true }
+    ));
+    const options: WorldOptions = {
+        ...meeting,
+        markers: [...meeting.markers.slice(0, 1), { locationId: 'gate', x: 200, y: 32 }, ...meeting.markers.slice(1)],
+        greetingMode: 'external'
+    };
+    const session = makeSession(options);
+    const slot = new SlotDouble();
+    slot.snapshot = { revision: 1, saved: { checkpoint: fixture, savedAt } };
+    const { control, confirm, view } = setup(session, slot);
+    await control.initialize();
+    expect(view().summary).toContain('Legacy save');
+    await control.load();
+    expect(view().message).toBe('Village loaded and paused.');
+    expect(session.world.acceptedReplyDrafts()).toHaveLength(1);
+    expect(slot.writes).toBe(0);
+    expect(slot.snapshot.saved).toEqual({ checkpoint: fixture, savedAt });
+
+    confirm.mockReturnValueOnce(false);
+    await control.save();
+    expect(confirm).toHaveBeenLastCalledWith('Upgrade the existing village save? Older builds cannot load the upgraded save.');
+    expect(slot.writes).toBe(0);
+    slot.snapshot = { ...slot.snapshot, revision: 2 };
+    await control.save();
+    expect(view().message).toContain('Another tab changed the save');
+    expect(slot.snapshot.saved).toEqual({ checkpoint: fixture, savedAt });
+    await control.save();
+    expect(storedCheckpoint(slot).world.relationships).toEqual([]);
+    expect(slot.snapshot.revision).toBe(3);
 });

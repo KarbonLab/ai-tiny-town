@@ -1,3 +1,6 @@
+// @ts-expect-error The browser-focused project omits Node's built-in module types.
+import { createHash } from 'node:crypto';
+import { INITIAL_CHARACTERS } from '../../src/simulation/characters';
 import { describe, expect, it } from 'vitest';
 import { parseVillageMap } from '../../src/game/map/parseTiledMap';
 import { walkMapFromVillage } from '../../src/game/map/villageWalk';
@@ -29,6 +32,10 @@ const meeting: WorldOptions = {
     greetingMode: 'external'
 };
 const runId = 'test-village-run';
+// Exported by the schema-v1 World at the M012 merge, with no conversion.
+const legacyFixtures = import.meta.glob<string>('./fixtures/m012-*.json', {
+    query: '?raw', import: 'default', eager: true
+});
 
 function roundTrip(world: World, options?: WorldOptions): World {
     const checkpoint = world.exportCheckpoint(runId);
@@ -205,6 +212,7 @@ describe('headless world checkpoint', () => {
         }
         advanceBoth(original, candidate, 60);
         expect(candidate.events().some((event) => event.type === 'conversation_reply_spoken')).toBe(false);
+        expect(candidate.relationshipSnapshot()).toEqual([]);
         roundTrip(candidate, meeting);
     });
 
@@ -280,7 +288,7 @@ describe('headless world checkpoint', () => {
 
     it.each<[string, (save: WorldCheckpoint) => void, RegExp]>([
         ['format', (save) => Object.assign(save, { format: 'other' }), /format/],
-        ['version', (save) => Object.assign(save, { schemaVersion: 2 }), /unsupported save version/],
+        ['version', (save) => Object.assign(save, { schemaVersion: 3 }), /unsupported save version/],
         ['run identity', (save) => { save.runId = ''; }, /runId/],
         ['unknown field', (save) => Object.assign(save.world, { extra: true }), /unknown field/],
         ['missing field', (save) => Reflect.deleteProperty(save.world, 'tick'), /missing field/],
@@ -340,5 +348,191 @@ describe('headless world checkpoint', () => {
     ] as const)('rejects a changed %s revision', (_label, changes) => {
         const input = new World(meeting).exportCheckpoint(runId);
         expect(() => World.restoreCheckpoint(input, { ...meeting, ...changes })).toThrow(/villageRevision/);
+    });
+});
+
+describe('authoritative relationship checkpoints', () => {
+    const rules = { ...meeting, greetingMode: 'deterministic' } satisfies WorldOptions;
+
+    function firstReply(options = rules): World {
+        const world = new World(options);
+        expect(world.goTo('farmer', 'inn').ok).toBe(true);
+        expect(world.goTo('merchant', 'inn').ok).toBe(true);
+        until(world, () => world.conversations()[0]?.transcript.length === 1);
+        expect(world.relationshipSnapshot()).toEqual([]);
+        return world;
+    }
+
+    it('scores each spoken Rules reply once and discards effects from the abandoned continuation', () => {
+        const world = firstReply();
+        const before = world.exportCheckpoint(runId);
+        world.advance(17);
+        const change = world.events().find(event => event.type === 'relationship_changed');
+        if (!change) throw new Error('Expected a relationship change');
+        const speech = world.events().find(event => event.id === change.spokenEventId);
+        expect(speech).toMatchObject({
+            type: 'conversation_reply_spoken', source: 'rules', id: change.id - 1,
+            actorId: change.toId, targetId: change.fromId, tick: change.tick
+        });
+        expect(world.relationshipScore(change.fromId, change.toId)).toBe(1);
+        expect(world.relationshipScore(change.toId, change.fromId)).toBe(0);
+        const after = world.exportCheckpoint(runId);
+        const detached = world.relationshipSnapshot();
+        expect(Object.isFrozen(detached[0])).toBe(true);
+
+        for (let iteration = 0; iteration < 2; iteration++) {
+            const restored = World.restoreCheckpoint(after, rules).world;
+            expect(restored.relationshipSnapshot()).toEqual(detached);
+            expect(restored.events()).toEqual(world.events());
+            restored.advance(17);
+            expect(restored.relationshipScore(change.toId, change.fromId)).toBe(1);
+            expect(restored.relationshipScore(change.fromId, change.toId)).toBe(1);
+        }
+        const older = World.restoreCheckpoint(before, rules).world;
+        expect(older.relationshipSnapshot()).toEqual([]);
+        older.advance(17);
+        expect(older.exportCheckpoint(runId)).toEqual(after);
+
+        expect(world.goTo('merchant', 'gate').ok).toBe(true);
+        world.advance(20);
+        expect(world.relationshipSnapshot()).toEqual(detached);
+        expect(world.events().some(event => event.type === 'conversation_interrupted')).toBe(true);
+        world.reset();
+        expect(world.relationshipSnapshot()).toEqual([]);
+        expect(detached[0].score).toBe(1);
+    });
+
+    it('restores from an evicted source event and later from an entirely evicted effect', () => {
+        const options = { ...rules, eventHistoryLimit: 1 };
+        const world = firstReply(options);
+        world.advance(17);
+        expect(world.events().map(event => event.type)).toEqual(['relationship_changed']);
+        const active = roundTrip(world, options);
+        advanceBoth(world, active, 32);
+        expect(world.events().map(event => event.type)).toEqual(['conversation_completed']);
+        expect(roundTrip(world, options).relationshipSnapshot()).toHaveLength(2);
+    });
+
+    it('rejects forged edges and journal provenance without mutating the source World', () => {
+        const world = firstReply();
+        world.advance(17);
+        const good = world.exportCheckpoint(runId);
+        const [row] = good.world.relationships;
+        for (const invalid of [
+            { ...row, fromId: 'unknown' }, { ...row, toId: row.fromId },
+            { ...row, score: 0 }, { ...row, score: 11 }, { ...row, score: 1.5 }
+        ]) {
+            const save = structuredClone(good);
+            save.world.relationships = [invalid];
+            expect(() => World.restoreCheckpoint(save, rules)).toThrow(/relationship/);
+        }
+        const duplicate = structuredClone(good);
+        duplicate.world.relationships.push(row);
+        expect(() => World.restoreCheckpoint(duplicate, rules)).toThrow(/unique/);
+        const broken = structuredClone(good);
+        const event = broken.world.journal.events.find(event => event.type === 'relationship_changed');
+        Object.assign(event!, { spokenEventId: 1 });
+        expect(() => World.restoreCheckpoint(broken, rules)).toThrow(/speech reference/);
+        const counter = structuredClone(good);
+        counter.world.journal.nextEventId++;
+        expect(() => World.restoreCheckpoint(counter, rules)).toThrow(/journal|event IDs/);
+        expect(world.exportCheckpoint(runId)).toEqual(good);
+    });
+
+    it('saturates repeated scheduled meetings without emitting unchanged scores', () => {
+        const world = new World(village);
+        world.setSchedule(true);
+        let changes = 0;
+        let replies = 0;
+        let previousId = 0;
+        for (let day = 0; day < 12; day++) {
+            world.advance(TICKS_PER_DAY);
+            const recent = world.events().filter(event => event.id > previousId);
+            changes += recent.filter(event => event.type === 'relationship_changed').length;
+            replies += recent.filter(event => event.type === 'conversation_reply_spoken').length;
+            previousId = world.eventSequence() - 1;
+        }
+        expect(world.relationshipSnapshot().some(row => row.score === 10)).toBe(true);
+        expect(replies).toBeGreaterThan(changes);
+        expect(world.relationshipSnapshot().reduce((sum, row) => sum + row.score, 0)).toBe(changes);
+    });
+
+    it('uses the configured World roster, including residents absent from the shipped village', () => {
+        const characters = INITIAL_CHARACTERS.map((character, index) => ({ ...character, id: 'test-' + index }));
+        const options = { ...rules, characters };
+        const world = new World(options);
+        expect(world.relationshipScore('test-0', 'test-1')).toBe(0);
+        expect(() => world.relationshipScore('farmer', 'test-1')).toThrow(RangeError);
+        expect(world.goTo('test-0', 'inn').ok).toBe(true);
+        expect(world.goTo('test-1', 'inn').ok).toBe(true);
+        until(world, () => world.relationshipSnapshot().length > 0);
+        expect(world.relationshipSnapshot()[0]).toMatchObject({ fromId: 'test-0', toId: 'test-1', score: 1 });
+        roundTrip(world, options);
+    });
+
+    it.each(['pending', 'accepted'])('migrates a genuine v1 %s reply without historical effects', (kind) => {
+        const fixture = legacyFixtures['./fixtures/m012-' + kind + '-reply.json'];
+        const legacy = decodeWorldCheckpoint(fixture);
+        expect(legacy.schemaVersion).toBe(1);
+        const { world, runId: savedRun } = World.restoreCheckpoint(fixture, meeting);
+        const upgraded = world.exportCheckpoint(savedRun);
+        const { relationships, ...preserved } = upgraded.world;
+        expect(savedRun).toBe(legacy.runId);
+        expect(preserved).toEqual(legacy.world);
+        expect(relationships).toEqual([]);
+        expect(world.acceptedReplyDrafts()).toHaveLength(kind === 'accepted' ? 1 : 0);
+        expect(world.replyRequests()).toHaveLength(1);
+        const restored = roundTrip(world, meeting);
+        advanceBoth(world, restored, 34);
+        expect(restored.events().find(event => event.type === 'conversation_reply_spoken')).toMatchObject({
+            source: kind === 'accepted' ? 'model' : 'fallback'
+        });
+        expect(restored.relationshipSnapshot()).toEqual([]);
+        expect(restored.events().some(event => event.type === 'relationship_changed')).toBe(false);
+        expect(() => World.restoreCheckpoint({ ...legacy, villageRevision: upgraded.villageRevision }, meeting))
+            .toThrow(/incompatible/);
+        expect(() => World.restoreCheckpoint({ ...legacy, world: { ...legacy.world, relationships: [] } }, meeting))
+            .toThrow(/unknown field/);
+        const invalid = JSON.parse(fixture);
+        invalid.world.journal.nextEventId++;
+        expect(() => World.restoreCheckpoint(invalid, meeting)).toThrow(/journal|event IDs/);
+    });
+
+    it('preserves historical Rules speech without scoring it, then scores the next committed turn', () => {
+        const fixture = legacyFixtures['./fixtures/m012-rules-spoken.json'];
+        const saved = decodeWorldCheckpoint(fixture);
+        const restored = World.restoreCheckpoint(fixture, rules).world;
+        expect(restored.events()).toEqual(saved.world.journal.events);
+        const speech = restored.events().find(event => event.type === 'conversation_reply_spoken');
+        if (!speech) throw new Error('Expected historical Rules speech');
+        expect(speech.source).toBe('rules');
+        expect(restored.relationshipSnapshot()).toEqual([]);
+        const migrated = roundTrip(restored, rules);
+        migrated.advance(17);
+        expect(migrated.relationshipScore(speech.actorId, speech.targetId)).toBe(1);
+        expect(migrated.relationshipScore(speech.targetId, speech.actorId)).toBe(0);
+        roundTrip(migrated, rules);
+    });
+
+    it('matches M012 snapshots and original journal events over a full scheduled Rules day', () => {
+        const world = new World(village);
+        world.setSchedule(true);
+        const snapshots = createHash('sha256');
+        const events = createHash('sha256');
+        let last = 0;
+        let originalId = 0;
+        for (let tick = 0; tick <= TICKS_PER_DAY; tick++) {
+            snapshots.update(JSON.stringify(world.snapshot()));
+            for (const event of world.events().filter(event => event.id > last)) {
+                last = event.id;
+                if (event.type !== 'relationship_changed') {
+                    events.update(JSON.stringify({ ...event, id: ++originalId }));
+                }
+            }
+            if (tick < TICKS_PER_DAY) world.step();
+        }
+        expect(originalId).toBe(104);
+        expect(snapshots.digest('hex')).toBe('2f5ea8ae190eb92a96897797b5b98eb2592d4c612cbf73f86dd8088cc202c29f');
+        expect(events.digest('hex')).toBe('03e57a015384dc535961a1c2a6180a4cc341e121e28e9aace0649e2c838471c5');
     });
 });

@@ -419,7 +419,8 @@ function validateJournal(state: CheckpointWorld, limit: number, refs: References
         const pair = 'residentIds' in event ? event.residentIds : 'participantIds' in event ? event.participantIds
             : 'targetId' in event ? (event.turn === 2 ? [event.targetId, event.actorId] : [event.actorId, event.targetId]) : [];
         check(pair.length === 0 || pair[0] !== pair[1], path, 'event participants must be distinct');
-        const related = event.type === 'emotional_state_changed' ? [event.actorId] : pair;
+        const related = event.type === 'relationship_changed' ? [event.fromId, event.toId]
+            : event.type === 'emotional_state_changed' ? [event.actorId] : pair;
         check(equalList(event.relatedIds, related), `${path}.relatedIds`, 'event relations disagree with participants');
         for (const resident of [...event.relatedIds, ...pair, ...('actorId' in event ? [event.actorId] : [])]) {
             check(refs.roster.has(resident), path, `unknown event resident ${resident}`);
@@ -507,9 +508,60 @@ function validateJournal(state: CheckpointWorld, limit: number, refs: References
         'world.nextConversationId', 'counter disagrees with the last conversation allocation');
 }
 
+function validateRelationships(state: CheckpointWorld, refs: References): void {
+    if (!('relationships' in state)) {
+        return;
+    }
+    const key = (fromId: string, toId: string) => JSON.stringify([fromId, toId]);
+    const order = new Map([...refs.roster.keys()].map((id, index) => [id, index]));
+    const scores = new Map<string, number>();
+    let previousFrom = -1;
+    let previousTo = -1;
+    for (const { fromId, toId, score } of state.relationships) {
+        const from = order.get(fromId);
+        const to = order.get(toId);
+        check(from !== undefined && to !== undefined && from !== to && score !== 0,
+            'world.relationships', 'expected a nonzero relationship between distinct roster residents');
+        check(from > previousFrom || (from === previousFrom && to > previousTo),
+            'world.relationships', 'relationship rows must be unique and in roster order');
+        previousFrom = from;
+        previousTo = to;
+        scores.set(key(fromId, toId), score);
+    }
+
+    // Verify the score chain backwards from the saved snapshot. Any prefix
+    // evicted from the journal is already reflected in the snapshot.
+    const { events, nextEventId } = state.journal;
+    for (let index = events.length - 1; index >= 0; index -= 1) {
+        const event = events[index];
+        if (event.type !== 'relationship_changed') {
+            continue;
+        }
+        const path = 'world.journal.events[' + index + ']';
+        const spoken = events[index - 1];
+        check(event.spokenEventId === event.id - 1 && event.spokenEventId > 0
+            && event.fromId !== event.toId && event.score === event.previousScore + 1,
+        path, 'invalid relationship change or speech reference');
+        if (spoken) {
+            check(spoken.type === 'conversation_reply_spoken' && spoken.source === 'rules'
+                && spoken.id === event.spokenEventId && spoken.tick === event.tick
+                && spoken.actorId === event.toId && spoken.targetId === event.fromId,
+            path, 'relationship change disagrees with its originating reply');
+        }
+        const edge = key(event.fromId, event.toId);
+        check((scores.get(edge) ?? 0) === event.score, path, 'relationship scores disagree with retained effects');
+        scores.set(edge, event.previousScore);
+    }
+    if (nextEventId - events.length === 1) {
+        check([...scores.values()].every(score => score === 0),
+            'world.relationships', 'relationship scores disagree with complete history');
+    }
+}
+
 export function validateWorldCheckpoint(state: CheckpointWorld, village: Village): void {
     const refs = validateResidents(state, village);
     const conversations = validateConversations(state, village, refs);
     validateRequests(state, village, refs, conversations);
     validateJournal(state, village.eventHistoryLimit, refs, conversations);
+    validateRelationships(state, refs);
 }

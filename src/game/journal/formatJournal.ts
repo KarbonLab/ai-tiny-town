@@ -63,6 +63,8 @@ function describe(event: SimulationEvent, names: JournalNames): string {
             return `${pair(event.participantIds, names)} finished talking at ${names.place(event.locationId)}`;
         case 'conversation_interrupted':
             return `${pair(event.participantIds, names)} stopped talking at ${names.place(event.locationId)}`;
+        case 'relationship_changed':
+            return `Relationship from ${names.resident(event.fromId)} to ${names.resident(event.toId)} changed from ${event.previousScore} to ${event.score}`;
         case 'emotional_state_changed':
             return emotionalChange(event, names);
         default: {

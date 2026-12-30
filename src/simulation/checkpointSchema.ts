@@ -8,7 +8,7 @@ import { SCHEDULE_ACTIVITY_TYPES } from './schedules';
 import { MAX_REPRESENTABLE_TICK } from './SimulationClock';
 
 export const CHECKPOINT_FORMAT = 'ai-tiny-town-world';
-export const CHECKPOINT_VERSION = 1;
+export const CHECKPOINT_VERSION = 2;
 export const MAX_CHECKPOINT_BYTES = 4 * 1024 * 1024;
 
 export class InvalidCheckpointError extends Error {}
@@ -193,6 +193,9 @@ const eventReaders = {
     conversation_interrupted: eventRecord('conversation_interrupted', {
         ...conversationEvent, spokenCount: choice(0, 1, 2, 3), reason: choice(...CONVERSATION_INTERRUPTION_REASONS)
     }),
+    relationship_changed: eventRecord('relationship_changed', {
+        fromId: id, toId: id, previousScore: integer(-10, 10), score: integer(-10, 10), spokenEventId: serial
+    }),
     emotional_state_changed: eventRecord('emotional_state_changed', {
         actorId: id, mood, intensity: integer(0, 100), opinion: text,
         previousMood: mood, previousIntensity: integer(0, 100), previousOpinion: text
@@ -205,7 +208,7 @@ const event: Reader<SimulationEvent> = (value, path) => {
     return eventReaders[type as SimulationEvent['type']](value, path);
 };
 
-const world = record({
+const worldFields = {
     tick, mode: choice('manual', 'demo', 'schedule'), greetingMode: choice(...GREETING_MODES),
     decisionSession: serial, residents: list(resident),
     emotions: list(record({ residentId: id, state: emotionalState })),
@@ -214,6 +217,19 @@ const world = record({
     replies: list(record({ request: replyRequest, draft: nullable(draft) })),
     retiredRequests: list(record({ requestId: id, sessionId: serial, reason: choice(...GREETING_REJECTION_REASONS) })),
     nextEncounterId: serial, nextConversationId: serial, nextReplySerial: serial,
+};
+const legacyEvent: Reader<Exclude<SimulationEvent, { type: 'relationship_changed' }>> = (value, path) => {
+    const parsed = event(value, path);
+    requireCheckpoint(parsed.type !== 'relationship_changed', path + '.type', 'unknown v1 event type');
+    return parsed;
+};
+const legacyEnvelope = record({
+    format: choice(CHECKPOINT_FORMAT), schemaVersion: choice(1), villageRevision: id, runId: id,
+    world: record({ ...worldFields, journal: record({ events: list(legacyEvent), nextEventId: serial }) })
+});
+const world = record({
+    ...worldFields,
+    relationships: list(record({ fromId: id, toId: id, score: integer(-10, 10) })),
     journal: record({ events: list(event), nextEventId: serial })
 });
 const envelope = record({
@@ -225,7 +241,8 @@ const envelope = record({
 });
 
 export type WorldCheckpoint = Value<typeof envelope>;
-export type CheckpointWorld = WorldCheckpoint['world'];
+export type ReadableWorldCheckpoint = WorldCheckpoint | Value<typeof legacyEnvelope>;
+export type CheckpointWorld = ReadableWorldCheckpoint['world'];
 
 export function validSpokenText(value: string, turn: number): boolean {
     const parsed = turn === 1
@@ -292,7 +309,7 @@ function inspectJson(value: unknown): void {
     visit(value, 0);
 }
 
-export function decodeWorldCheckpoint(input: unknown): WorldCheckpoint {
+export function decodeWorldCheckpoint(input: unknown): ReadableWorldCheckpoint {
     let value: unknown = input;
     if (typeof input === 'string') {
         requireCheckpoint(input.length <= MAX_CHECKPOINT_BYTES && new TextEncoder().encode(input).length <= MAX_CHECKPOINT_BYTES,
@@ -307,10 +324,10 @@ export function decodeWorldCheckpoint(input: unknown): WorldCheckpoint {
     const header = object(value, '$');
     requireCheckpoint(header.format === CHECKPOINT_FORMAT, '$.format', 'unrecognized save format');
     if (typeof header.schemaVersion === 'number' && Number.isInteger(header.schemaVersion)
-        && header.schemaVersion !== CHECKPOINT_VERSION) {
+        && header.schemaVersion !== CHECKPOINT_VERSION && header.schemaVersion !== 1) {
         throw new IncompatibleCheckpointError('Invalid checkpoint at $.schemaVersion: unsupported save version');
     }
-    return envelope(value, '$');
+    return header.schemaVersion === 1 ? legacyEnvelope(value, '$') : envelope(value, '$');
 }
 
 export function encodeWorldCheckpoint(checkpoint: WorldCheckpoint): string {

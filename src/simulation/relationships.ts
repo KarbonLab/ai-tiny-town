@@ -51,7 +51,7 @@ export class Relationships {
     }
 
     /** Consume committed replies synchronously in journal order. Other events may leave gaps in IDs. */
-    applySpokenReply(reply: SpokenReply): void {
+    applySpokenReply(reply: SpokenReply): { previousScore: number; score: number } | undefined {
         if (reply.type !== 'conversation_reply_spoken' || !Number.isSafeInteger(reply.id) || reply.id < 1) {
             throw new RangeError('Expected a committed reply with a positive event ID.');
         }
@@ -76,6 +76,18 @@ export class Relationships {
             outgoing.set(speaker, next);
             this.scores.set(listener, outgoing);
         }
+        return { previousScore: score, score: next };
+    }
+
+    /** Install validated rows and retire event IDs already allocated in this continuation. */
+    restore(rows: readonly Relationship[], nextEventId: number): void {
+        this.reset();
+        for (const { fromId, toId, score } of rows) {
+            const outgoing = this.scores.get(fromId) ?? new Map<string, number>();
+            outgoing.set(toId, score);
+            this.scores.set(fromId, outgoing);
+        }
+        this.lastReplyId = nextEventId - 1;
     }
 
     /** Detached, nonzero edges in roster order. Scores within the neutral band can be nonzero. */
