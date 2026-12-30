@@ -4,6 +4,14 @@ All notable public changes to AI Tiny Town are recorded here.
 
 ## Unreleased
 
+- Residents retain attributed quotes from eligible Rules and model replies they
+  heard. The read-only Memories inspector shows up to three recent live entries
+  with in-game age, source and recorded tone. Exact repeats reinforce a record
+  and importance decays in simulation time. Greetings and fallback replies are
+  excluded.
+- Decision protocol v2 carries up to three frozen counterpart memories in an
+  existing Ollama reply request. Greetings and inference call counts stay the
+  same. Restart an older decision server after updating.
 - The browser and Windows launcher now check the decision protocol version.
   The HUD distinguishes an outdated server from an unreachable server or
   Ollama outage. Incompatible requests use the existing fallback until a
@@ -14,9 +22,10 @@ All notable public changes to AI Tiny Town are recorded here.
 - Spoken replies can change how the listener feels toward the speaker.
   Rules replies are friendly and deadline fallbacks are neutral. Model
   replies include a validated tone label alongside the text.
-- Saves preserve relationship scores and accepted reply tones. Compatible
-  schema v1 saves load with neutral relationships and can be upgraded on
-  the next confirmed Save.
+- Checkpoint schema v3 preserves individual memory records, pending recall,
+  relationship scores and accepted reply tones. Compatible v1 and v2 saves
+  start with empty memories. V1 also starts with neutral relationships. The
+  original slot is kept until a confirmed Save.
 - The journal shows committed reply sources and recorded tones. Relationship
   entries show the listener-to-speaker direction, scores, and signed change.
 

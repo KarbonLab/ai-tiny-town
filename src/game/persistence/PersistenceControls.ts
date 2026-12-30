@@ -1,5 +1,5 @@
 import {
-    decodeWorldCheckpoint, encodeWorldCheckpoint, IncompatibleCheckpointError, InvalidCheckpointError,
+    CHECKPOINT_VERSION, decodeWorldCheckpoint, encodeWorldCheckpoint, IncompatibleCheckpointError, InvalidCheckpointError,
     type ReadableWorldCheckpoint, type WorldCheckpoint
 } from '../../simulation/checkpointSchema';
 import { formatTime, timeAtTick } from '../../simulation/SimulationClock';
@@ -153,7 +153,7 @@ export class PersistenceControls {
         }
         try {
             const checkpoint = decodeWorldCheckpoint(value.checkpoint);
-            this.legacySlot = checkpoint.schemaVersion === 1;
+            this.legacySlot = checkpoint.schemaVersion !== CHECKPOINT_VERSION;
             this.summary = savedSummary(checkpoint, value.savedAt);
             return checkpoint;
         } catch (error) {
@@ -219,5 +219,7 @@ export class PersistenceControls {
 function savedSummary(checkpoint: ReadableWorldCheckpoint, savedAt: number): string {
     const time = timeAtTick(checkpoint.world.tick);
     const localDate = new Date(savedAt).toLocaleString();
-    return `Saved Day ${time.day} ${formatTime(time)} · Tick ${checkpoint.world.tick} · ${localDate}${checkpoint.schemaVersion === 1 ? ' · Legacy save (relationships start neutral)' : ''}`;
+    const legacy = checkpoint.schemaVersion === 1 ? ' · Legacy save (relationships start neutral, memories start empty)'
+        : checkpoint.schemaVersion === 2 ? ' · Legacy save (memories start empty)' : '';
+    return `Saved Day ${time.day} ${formatTime(time)} · Tick ${checkpoint.world.tick} · ${localDate}${legacy}`;
 }

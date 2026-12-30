@@ -44,6 +44,7 @@ Currently implemented:
 - Personality profiles used for dialogue wording
 - Editable moods, intensity, and a short personal opinion
 - Directed relationships that change through conversation (unreleased)
+- Individual memories of spoken replies, with read-only inspection and Ollama recall (unreleased)
 - A single browser-local village save slot (unreleased)
 - An inspector, activity labels, map overlays, and clock controls
 - Three conversation modes: **Rules**, **Simulated**, and **Ollama**
@@ -56,7 +57,6 @@ Rules mode is the default and does not need a language model. The page polls `/a
 
 Not implemented, and not part of this preview:
 
-- Persistent agent memory
 - LLM movement or schedule decisions
 - A backend simulation server or SQLite persistence
 
@@ -251,9 +251,11 @@ The toolbar holds one browser-local village save. **Save** captures the current 
 
 The slot uses IndexedDB and belongs to the current browser profile and origin, including the scheme, host, and port. Clearing site data removes it. Browser storage permissions and quota can prevent saving. If another tab changes the slot, review the updated save before retrying an overwrite or deletion. Loading requires a supported checkpoint version and a compatible village configuration. Exportable save files and cloud sync are outside this preview.
 
-Compatible schema v1 saves load with neutral relationships. Loading keeps
-the original slot. Confirm the upgrade on the next Save to store the current
-format, which older builds cannot read.
+Checkpoint schema v3 saves memories, their speech provenance, and any recall
+already captured for a pending reply. Compatible v1 and v2 saves start with
+empty memories. V1 also starts with neutral relationships, while v2 preserves
+its scores. Loading preserves the original slot. Confirm the upgrade on the
+next Save to store the current format.
 
 ### Map and inspection
 
@@ -284,6 +286,29 @@ model responses use a neutral fallback. Greetings leave scores alone.
 Ollama can suggest a tone label for its reply. The label can misread the
 words even when it passes validation. Save and Load preserve the scores,
 and Reset starts them at 0.
+
+#### Memories
+
+The read-only **Memories** section shows the selected resident's three most
+recent live memories. Each row displays the counterpart and what they said,
+the in-game age since the first hearing, the latest hearing for reinforced
+memories, and the recorded reply tone and source. A quote records an experience
+of hearing someone speak. Claims in the quote are unverified.
+
+The listener keeps eligible committed Rules and model replies. Greetings,
+fallback replies, and unspoken drafts are excluded. The simulation keeps at
+most 24 memories per resident and four per counterpart. Initial importance is
+2 for Rules and 4 for model replies. It decays by one point per elapsed in-game
+day since the latest hearing. An exact repeat of live memory text, tone, and
+source from the same counterpart reinforces that record up to 5. Expired
+memories are hidden. The weakest eligible record is discarded when a limit
+would be exceeded.
+
+Decision protocol v2 gives an Ollama reply up to three relevant memories of
+the current counterpart. The game selects and freezes them when the reply
+request opens, alongside the current transcript. This uses the existing
+per-turn inference call. Recall has no direct relationship or emotional
+effect. See the [architecture guide](docs/html/index.html#individual-memories).
 
 Map editing is described in [`docs/TILED.md`](docs/TILED.md). After changing `maps/village.tmx`, export with `npm run map:export`. That command needs Tiled installed.
 
@@ -361,16 +386,15 @@ Confirm `public/assets/maps/village.json` exists. If you edited the `.tmx` file,
 - Conversation text is capped at 60 characters.
 - Live model conversations are reliable mainly at 1x.
 - A production static build cannot call the decision server.
-- Persistent individual memories and LLM action planning are unfinished.
+- Valid Ollama output can still misread tone, repeat an old quote, or invent continuity. Correct memory delivery does not establish reliable recall.
+- Combined request fields can meet their individual limits and exceed the 8,192-byte request cap. This can also happen with protocol v1.
+- Follow-up action planning and belief extraction are outside this preview.
+- The memory store was tested with 100 synthetic residents. Full simulation performance at that size remains unqualified.
 
 ## Planned experiments
 
-Compact individual memories are planned for v0.2.0 alongside the browser-local
-persistence and relationship features in the current development build.
-
-These later directions are planned, not current features:
-
-- Compact individual memories
+The current development build includes browser-local persistence,
+relationships, and individual memories. Later directions include:
 - Needs, motivations, and autonomous decisions
 - Village economy and player influence
 - More activity animations and furniture interactions, including eating and sleeping

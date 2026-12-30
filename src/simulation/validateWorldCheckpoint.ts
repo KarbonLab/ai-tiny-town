@@ -1,8 +1,9 @@
 import { relationshipBand } from './relationships';
+import { MEMORY_BASE_IMPORTANCE, MEMORY_LIMITS, type IndividualMemory } from './individualMemories';
 import { parseEmotionalEdit } from '../shared/emotions';
 import { personalitySnapshotFor } from '../shared/personalities';
 import type { CharacterState, SpawnMarker } from './characters';
-import { requireCheckpoint, validSpokenText, type CheckpointWorld } from './checkpointSchema';
+import { requireCheckpoint, validSpokenText, type RelationshipCheckpointWorld, type WorldCheckpoint } from './checkpointSchema';
 import {
     completionTick, conversationPermission, conversationReplyText, DEFAULT_RETIRED_REQUEST_LIMIT, listenerForTurn,
     nextTurnTick, replyRequestId, speakerForTurn
@@ -59,7 +60,7 @@ function pointOnSegment(position: WorldPoint, start: WorldPoint, end: WorldPoint
     return Math.abs(progress + remaining - length) < 1e-6;
 }
 
-function validateResidents(state: CheckpointWorld, village: Village) {
+function validateResidents(state: RelationshipCheckpointWorld, village: Village) {
     const roster = new Map(village.residents.map((resident) => [resident.id, resident]));
     const markers = new Map(village.markers.map((marker) => [marker.locationId, marker]));
     const schedules = new Map(village.schedules.map((schedule) => [schedule.characterId, schedule.entries]));
@@ -158,10 +159,10 @@ function validateResidents(state: CheckpointWorld, village: Village) {
 }
 
 type References = ReturnType<typeof validateResidents>;
-type Conversation = CheckpointWorld['conversations'][number];
+type Conversation = RelationshipCheckpointWorld['conversations'][number];
 
-function validateContacts(state: CheckpointWorld, { roster, markers }: References, confirmTicks: number) {
-    const ids = new Map<number, CheckpointWorld['contacts'][number]>();
+function validateContacts(state: RelationshipCheckpointWorld, { roster, markers }: References, confirmTicks: number) {
+    const ids = new Map<number, RelationshipCheckpointWorld['contacts'][number]>();
     const pairs = new Set<string>();
     const order = [...roster.keys()];
     let previousPair = -1;
@@ -195,7 +196,7 @@ function validateContacts(state: CheckpointWorld, { roster, markers }: Reference
     return { ids, consumed };
 }
 
-type Request = CheckpointWorld['greetingRequests'][number] | CheckpointWorld['replies'][number]['request'];
+type Request = RelationshipCheckpointWorld['greetingRequests'][number] | RelationshipCheckpointWorld['replies'][number]['request'];
 
 function validateRequestContext(request: Request, conversation: Conversation, { roster }: References, path: string): void {
     const time = timeAtTick(request.openingTick);
@@ -228,7 +229,7 @@ function validateRequestContext(request: Request, conversation: Conversation, { 
     }
 }
 
-function validateConversations(state: CheckpointWorld, village: Village, refs: References) {
+function validateConversations(state: RelationshipCheckpointWorld, village: Village, refs: References) {
     const contacts = validateContacts(state, refs, village.encounterConfirmTicks);
     const conversations = new Map<number, Conversation>();
     const reserved = new Set<string>();
@@ -297,7 +298,7 @@ function validateConversations(state: CheckpointWorld, village: Village, refs: R
     return conversations;
 }
 
-function validateRequests(state: CheckpointWorld, village: Village, refs: References, conversations: Map<number, Conversation>): void {
+function validateRequests(state: RelationshipCheckpointWorld, village: Village, refs: References, conversations: Map<number, Conversation>): void {
     const live = new Set<string>();
     const replySerials = new Set<number>();
     const checkRequest = (request: Request, conversation: Conversation, path: string) => {
@@ -373,7 +374,7 @@ function validSpokenTone(turn: number, source: SpeechEvent['source'], tone: stri
 
 type SpeechEvent = Extract<SimulationEvent, { type: 'greeting_spoken' | 'conversation_reply_spoken' }>;
 
-function validateSpokenEvent(event: SpeechEvent, state: CheckpointWorld, refs: References, path: string): void {
+function validateSpokenEvent(event: SpeechEvent, state: RelationshipCheckpointWorld, refs: References, path: string): void {
     check(event.appliedTick === event.tick && event.requestedTick <= event.tick && event.providerId.length > 0,
         path, 'invalid recorded speech timing or provenance');
     if (event.source === 'model') {
@@ -410,7 +411,7 @@ function validateSpokenEvent(event: SpeechEvent, state: CheckpointWorld, refs: R
     idPath, 'invalid spoken reply request ID or serial');
 }
 
-function validateJournal(state: CheckpointWorld, limit: number, refs: References, active: Map<number, Conversation>): void {
+function validateJournal(state: RelationshipCheckpointWorld, limit: number, refs: References, active: Map<number, Conversation>): void {
     const { events, nextEventId } = state.journal;
     check(events.length === Math.min(limit, nextEventId - 1), 'world.journal', 'expected the complete retained suffix of the event journal');
     const truncated = nextEventId - events.length > 1;
@@ -519,7 +520,7 @@ function validateJournal(state: CheckpointWorld, limit: number, refs: References
         'world.nextConversationId', 'counter disagrees with the last conversation allocation');
 }
 
-function validateRelationships(state: CheckpointWorld, refs: References): void {
+function validateRelationships(state: RelationshipCheckpointWorld, refs: References): void {
     const key = (fromId: string, toId: string) => JSON.stringify([fromId, toId]);
     const order = new Map([...refs.roster.keys()].map((id, index) => [id, index]));
     const scores = new Map<string, number>();
@@ -578,10 +579,106 @@ function validateRelationships(state: CheckpointWorld, refs: References): void {
     }
 }
 
-export function validateWorldCheckpoint(state: CheckpointWorld, village: Village): void {
+function validateMemories(state: WorldCheckpoint['world'], refs: References): void {
+    const rosterOrder = new Map([...refs.roster.keys()].map((id, index) => [id, index]));
+    const { events, nextEventId } = state.journal;
+    const firstRetainedId = nextEventId - events.length;
+    const active = new Map(state.conversations.map(conversation => [conversation.conversationId, conversation]));
+    const evidenceIds = new Set<number>();
+    const conversationReplies = new Map<number, {
+        evidence: IndividualMemory['first']; ownerId: string; counterpartId: string; hasBothTurns: boolean;
+    }>();
+    let previousOwner = -1;
+    let previousCounterpart = -1;
+    let previousId = 0;
+    let ownerCount = 0;
+    let pairCount = 0;
+    const pairQuotes = new Set<string>();
+
+    for (const [index, row] of state.memories.entries()) {
+        const path = `world.memories[${index}]`;
+        const owner = rosterOrder.get(row.ownerId);
+        const counterpart = rosterOrder.get(row.counterpartId);
+        check(owner !== undefined && counterpart !== undefined && owner !== counterpart, path,
+            'expected distinct owner and counterpart from the roster');
+        check(owner > previousOwner || (owner === previousOwner && (counterpart > previousCounterpart
+            || (counterpart === previousCounterpart && row.id > previousId))), path,
+        'memories must be in canonical roster and event ID order');
+        if (owner !== previousOwner) {
+            ownerCount = 0;
+        }
+        if (owner !== previousOwner || counterpart !== previousCounterpart) {
+            pairCount = 0;
+            pairQuotes.clear();
+        }
+        check(++ownerCount <= MEMORY_LIMITS.perResident && ++pairCount <= MEMORY_LIMITS.perCounterpart, path,
+            'memory capacity exceeded');
+        unique(pairQuotes, JSON.stringify([row.source, row.tone, row.text]), path + '.text');
+        previousOwner = owner;
+        previousCounterpart = counterpart;
+        previousId = row.id;
+
+        const { first, latestReinforcement: latest } = row;
+        check(row.id === first.eventId, path + '.id', 'memory ID must identify the first spoken event');
+        const base = MEMORY_BASE_IMPORTANCE[row.source];
+        check(latest ? row.importance >= base : row.importance === base, path + '.importance',
+            'importance does not agree with the source and reinforcement');
+        if (latest) {
+            check(latest.eventId > first.eventId && latest.conversationId > first.conversationId && latest.tick >= first.tick,
+                path + '.latestReinforcement', 'reinforcement must follow the first reply in a newer conversation');
+        }
+
+        const validateEvidence = (evidence: IndividualMemory['first'], field: string) => {
+            check(evidence.eventId < nextEventId && evidence.conversationId < state.nextConversationId && evidence.tick <= state.tick,
+                field, 'speech provenance exceeds saved progress');
+            unique(evidenceIds, evidence.eventId, field + '.eventId');
+            const other = conversationReplies.get(evidence.conversationId);
+            if (other) {
+                check(!other.hasBothTurns && evidence.turn !== other.evidence.turn
+                    && row.ownerId === other.counterpartId && row.counterpartId === other.ownerId
+                    && (evidence.turn === 3 ? evidence.eventId > other.evidence.eventId && evidence.tick >= other.evidence.tick
+                        : evidence.eventId < other.evidence.eventId && evidence.tick <= other.evidence.tick),
+                field, 'conversation reply evidence must describe opposite turns in speech order');
+                other.hasBothTurns = true;
+            } else {
+                conversationReplies.set(evidence.conversationId, { evidence, ownerId: row.ownerId, counterpartId: row.counterpartId, hasBothTurns: false });
+            }
+            if (row.source === 'rules') {
+                check(row.tone === 'friendly' && row.text === conversationReplyText(evidence.turn), field,
+                    'Rules evidence must describe the authored reply');
+            }
+            if (evidence.eventId >= firstRetainedId) {
+                const spoken = events[evidence.eventId - firstRetainedId];
+                check(spoken.type === 'conversation_reply_spoken' && spoken.conversationId === evidence.conversationId
+                    && spoken.turn === evidence.turn && spoken.tick === evidence.tick && spoken.targetId === row.ownerId
+                    && spoken.actorId === row.counterpartId && spoken.text === row.text
+                    && spoken.tone === row.tone && spoken.source === row.source, field,
+                'memory evidence disagrees with its retained spoken event');
+            } else {
+                check(evidence.tick <= events[0].tick, field, 'evicted speech cannot follow retained journal time');
+            }
+            const conversation = active.get(evidence.conversationId);
+            if (conversation) {
+                const line = conversation.transcript[evidence.turn - 1];
+                check(line && line.spokenTick === evidence.tick && line.speakerId === row.counterpartId
+                    && line.listenerId === row.ownerId && line.text === row.text && line.source === row.source && line.tone === row.tone,
+                field, 'memory evidence disagrees with the active transcript');
+            }
+        };
+        validateEvidence(first, path + '.first');
+        if (latest) {
+            validateEvidence(latest, path + '.latestReinforcement');
+        }
+    }
+}
+
+export function validateWorldCheckpoint(state: RelationshipCheckpointWorld | WorldCheckpoint['world'], village: Village): void {
     const refs = validateResidents(state, village);
     const conversations = validateConversations(state, village, refs);
     validateRequests(state, village, refs, conversations);
     validateJournal(state, village.eventHistoryLimit, refs, conversations);
     validateRelationships(state, refs);
+    if ('memories' in state) {
+        validateMemories(state, refs);
+    }
 }

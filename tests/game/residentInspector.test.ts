@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { CharacterState } from '../../src/simulation/characters';
 import { INITIAL_SCHEDULES } from '../../src/simulation/schedules';
-import { SECONDS_PER_DAY, SECONDS_PER_TICK } from '../../src/simulation/SimulationClock';
+import { SECONDS_PER_DAY, SECONDS_PER_TICK, TICKS_PER_DAY, TICKS_PER_HOUR, TICKS_PER_MINUTE } from '../../src/simulation/SimulationClock';
+import { IndividualMemories } from '../../src/simulation/individualMemories';
 import {
     executedActivityLabel,
     inspectResident,
+    inspectMemories,
     timelineSegments
 } from '../../src/game/characters/residentInspector';
 
@@ -46,6 +48,38 @@ function oliver(overrides: Partial<CharacterState> = {}): CharacterState {
         ...overrides
     };
 }
+
+
+describe('recent live memories for inspection', () => {
+    it('shows at most three recent observations for a dynamic resident, with lazy expiry and eviction', () => {
+        const roster = [{ id: 'speaker-4', name: 'New Neighbor' }, { id: 'listener-5', name: 'Listener' }];
+        const memoryStore = new IndividualMemories([...roster.map(({ id }) => id), 'other-owner']);
+        const recordReply = (id: number, text: string, tick: number) => memoryStore.applySpokenReply({
+            type: 'conversation_reply_spoken', id, conversationId: id, turn: 2, tick,
+            actorId: 'speaker-4', targetId: 'listener-5', text, source: 'model', tone: 'unpleasant'
+        });
+        const live = (tick: number) => inspectMemories(memoryStore.recent('listener-5', tick), roster, tick);
+        for (let id = 1; id <= 5; id++) recordReply(id, 'Quote ' + id, 0);
+        expect(memoryStore.recent('other-owner', 0)).toEqual([]);
+        const before = live(0);
+        expect(before.map(row => row.quote)).toEqual(['Quote 4', 'Quote 3', 'Quote 2']);
+
+        recordReply(6, 'Replacement quote', TICKS_PER_MINUTE);
+        expect(live(TICKS_PER_MINUTE).map(row => row.quote)).toEqual(['Replacement quote', 'Quote 3', 'Quote 2']);
+        expect(before[0].quote).toBe('Quote 4');
+        expect(live(TICKS_PER_MINUTE)[1].firstHeardAge).toBe('1 min ago');
+
+        recordReply(7, 'Quote 1', TICKS_PER_HOUR);
+        expect(live(TICKS_PER_HOUR)[0]).toEqual({
+            counterpartName: 'New Neighbor', quote: 'Quote 1', firstHeardAge: '1 h ago',
+            latestHeardAge: 'just now', tone: 'unpleasant', source: 'Model'
+        });
+        expect(live(TICKS_PER_DAY)[0].firstHeardAge).toBe('1 day ago');
+        expect(live(5 * TICKS_PER_DAY + TICKS_PER_HOUR - 1)).toHaveLength(1);
+        expect(live(5 * TICKS_PER_DAY + TICKS_PER_HOUR)).toEqual([]);
+        expect(memoryStore.snapshot()).toHaveLength(4);
+    });
+});
 
 describe('resident inspector', () => {
     it('names executed work and treats walking as travelling', () => {

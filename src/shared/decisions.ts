@@ -2,7 +2,7 @@ import type { EmotionalState } from './emotions';
 import type { PersonalitySnapshot } from './personalities';
 
 /** Bump for incompatible changes to decision requests or responses. Independent of saves and releases. */
-export const DECISION_PROTOCOL_VERSION = 1;
+export const DECISION_PROTOCOL_VERSION = 2;
 
 /** Inclusive upper limit accepted by the decision bridge. */
 export const MAX_DECISION_SESSION_ID = 1_000_000_000;
@@ -28,6 +28,21 @@ export type DecisionKind = (typeof DECISION_KINDS)[number];
 
 /** Spoken text is capped so a bubble and the journal stay one short line. */
 export const GREETING_TEXT_MAX = 60;
+
+export const REPLY_MEMORY_LIMITS = Object.freeze({ count: 3, serializedBytes: 768 });
+
+/** A previous reply attributed to the current counterpart by the request. */
+export interface RecalledMemory {
+    readonly source: 'rules' | 'model';
+    readonly tone: ReplyTone;
+    readonly text: string;
+}
+
+const memoryEncoder = new TextEncoder();
+
+export function recallFitsByteLimit(memories: readonly RecalledMemory[]): boolean {
+    return memoryEncoder.encode(JSON.stringify(memories)).length <= REPLY_MEMORY_LIMITS.serializedBytes;
+}
 
 export interface GreetingParticipant {
     readonly id: string;
@@ -76,6 +91,8 @@ export interface ReplyContext {
     readonly target: GreetingParticipant;
     readonly actorAffinity: RelationshipBand;
     readonly transcript: readonly ReplyTranscriptLine[];
+    /** Frozen when this reply opportunity opens. An empty list is still required. */
+    readonly memories: readonly RecalledMemory[];
 }
 
 /**

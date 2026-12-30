@@ -617,7 +617,8 @@ function providerRequest(request: DecisionRequest): ProviderDecisionRequest {
                 actorAffinity: request.context.actorAffinity,
                 actor: { ...request.context.actor },
                 target: { ...request.context.target },
-                transcript: request.context.transcript.map((line) => ({ ...line }))
+                transcript: request.context.transcript.map((line) => ({ ...line })),
+                memories: request.context.memories.map(({ source, tone, text }) => ({ source, tone, text }))
             }
         };
     }

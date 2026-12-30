@@ -7,6 +7,7 @@ import {
     type ConversationView
 } from '../../simulation/conversations';
 import type { EncounterNotice } from '../../simulation/encounters';
+import type { IndividualMemory } from '../../simulation/individualMemories';
 import type { CommandResult, WorldSnapshot } from '../../simulation/World';
 import { feetDepth } from '../map/depth';
 import { keepInWorld, keepOnUi } from '../map/uiCamera';
@@ -16,6 +17,7 @@ import {
     executedActivityLabel,
     inspectResident,
     inspectRelationships,
+    inspectMemories,
     type InspectionPlace,
     type ResidentAwareness,
     type ResidentInspection
@@ -149,7 +151,10 @@ export class CharacterView {
         this.showNotice(this.commands.stop(this.selectedId).message);
     }
 
-    currentInspection(score: (fromId: string, toId: string) => number): ResidentInspection | null {
+    currentInspection(
+        score: (fromId: string, toId: string) => number,
+        memoriesFor: (residentId: string) => readonly IndividualMemory[]
+    ): ResidentInspection | null {
         const snapshot = this.latest;
         if (!snapshot || !this.selectedId) {
             return null;
@@ -166,7 +171,8 @@ export class CharacterView {
             this.places,
             this.awarenessFor(character.id, snapshot),
             this.emotionalLookup(character.id),
-            inspectRelationships(character.id, snapshot.characters, (toId) => score(character.id, toId))
+            inspectRelationships(character.id, snapshot.characters, (toId) => score(character.id, toId)),
+            inspectMemories(memoriesFor(character.id), snapshot.characters, snapshot.tick)
         );
     }
 

@@ -2,6 +2,8 @@
 import { createHash } from 'node:crypto';
 import type { ReplyTone } from '../../src/shared/decisions';
 import { INITIAL_CHARACTERS } from '../../src/simulation/characters';
+import type { ReplyRequest } from '../../src/simulation/conversations';
+import { IndividualMemories } from '../../src/simulation/individualMemories';
 import { describe, expect, it } from 'vitest';
 import { parseVillageMap } from '../../src/game/map/parseTiledMap';
 import { walkMapFromVillage } from '../../src/game/map/villageWalk';
@@ -35,6 +37,11 @@ const meeting: WorldOptions = {
 const runId = 'test-village-run';
 // Exported by the schema-v1 World at the M012 merge, with no conversion.
 const legacyFixtures = import.meta.glob<string>('./fixtures/m012-*.json', {
+    query: '?raw', import: 'default', eager: true
+});
+
+// Exported by the corrective main World with shipping schema v2, before M014.2.
+const relationshipFixtures = import.meta.glob<string>('./fixtures/m013-*.json', {
     query: '?raw', import: 'default', eager: true
 });
 
@@ -91,12 +98,16 @@ function greet(world: World): void {
     })).toEqual({ ok: true });
 }
 
-function reply(world: World, tone: ReplyTone = 'neutral'): void {
-    const { requestId, sessionId, conversationId, encounterId, turn, actorId, targetId } = world.replyRequests()[0];
-    expect(world.submitReply({
-        requestId, sessionId, conversationId, encounterId, turn, actorId, targetId, action: 'reply', tone,
-        providerId: 'fixture', model: 'offline', text: 'Good to see you too.'
-    })).toEqual({ ok: true });
+function proposeReply(request: ReplyRequest, tone: ReplyTone, text: string) {
+    const { requestId, sessionId, conversationId, encounterId, turn, actorId, targetId } = request;
+    return {
+        requestId, sessionId, conversationId, encounterId, turn, actorId, targetId, action: 'reply' as const, tone,
+        providerId: 'fixture', model: 'offline', text
+    };
+}
+
+function reply(world: World, tone: ReplyTone = 'neutral', text = 'Good to see you too.'): void {
+    expect(world.submitReply(proposeReply(world.replyRequests()[0], tone, text))).toEqual({ ok: true });
 }
 
 describe('headless world checkpoint', () => {
@@ -289,7 +300,7 @@ describe('headless world checkpoint', () => {
 
     it.each<[string, (save: WorldCheckpoint) => void, RegExp]>([
         ['format', (save) => Object.assign(save, { format: 'other' }), /format/],
-        ['version', (save) => Object.assign(save, { schemaVersion: 3 }), /unsupported save version/],
+        ['version', (save) => Object.assign(save, { schemaVersion: 4 }), /unsupported save version/],
         ['run identity', (save) => { save.runId = ''; }, /runId/],
         ['unknown field', (save) => Object.assign(save.world, { extra: true }), /unknown field/],
         ['missing field', (save) => Reflect.deleteProperty(save.world, 'tick'), /missing field/],
@@ -477,10 +488,12 @@ describe('authoritative relationship checkpoints', () => {
         expect(legacy.schemaVersion).toBe(1);
         const { world, runId: savedRun } = World.restoreCheckpoint(fixture, meeting);
         const upgraded = world.exportCheckpoint(savedRun);
-        const { relationships, ...preserved } = upgraded.world;
+        const { relationships, memories, ...preserved } = upgraded.world;
+        expect(memories).toEqual([]);
+        expect(upgraded.world.replies[0].request.context.memories).toEqual([]);
         expect(savedRun).toBe(legacy.runId);
         expect(JSON.parse(JSON.stringify(preserved, (key, value) =>
-            key === 'tone' || key === 'actorAffinity' ? undefined : value))).toEqual(legacy.world);
+            key === 'tone' || key === 'actorAffinity' || key === 'memories' ? undefined : value))).toEqual(legacy.world);
         expect(upgraded.world.replies[0].request.context.actorAffinity).toBe('neutral');
         expect(upgraded.world.replies[0].draft?.tone).toBe(kind === 'accepted' ? 'neutral' : undefined);
         expect(relationships).toEqual([]);
@@ -492,6 +505,7 @@ describe('authoritative relationship checkpoints', () => {
             source: kind === 'accepted' ? 'model' : 'fallback'
         });
         expect(restored.relationshipSnapshot()).toEqual([]);
+        expect(restored.memorySnapshot()).toHaveLength(kind === 'accepted' ? 1 : 0);
         expect(restored.events().some(event => event.type === 'relationship_changed')).toBe(false);
         expect(() => World.restoreCheckpoint({ ...legacy, villageRevision: upgraded.villageRevision }, meeting))
             .toThrow(/incompatible/);
@@ -512,10 +526,12 @@ describe('authoritative relationship checkpoints', () => {
         if (!speech) throw new Error('Expected historical Rules speech');
         expect(speech.source).toBe('rules');
         expect(restored.relationshipSnapshot()).toEqual([]);
+        expect(restored.memorySnapshot()).toEqual([]);
         const migrated = roundTrip(restored, rules);
         migrated.advance(17);
         expect(migrated.relationshipScore(speech.actorId, speech.targetId)).toBe(1);
         expect(migrated.relationshipScore(speech.targetId, speech.actorId)).toBe(0);
+        expect(migrated.memorySnapshot()).toMatchObject([{ first: { turn: 3 }, source: 'rules' }]);
         roundTrip(migrated, rules);
     });
 
@@ -577,7 +593,7 @@ describe('authoritative relationship checkpoints', () => {
             expect(next.actorAffinity).toBe(encounter === 2 ? 'wary' : 'neutral');
             expect(previous.actorAffinity).toBe('neutral');
             expect(Object.keys(next).sort()).toEqual(
-                ['actor', 'actorAffinity', 'day', 'locationId', 'locationName', 'target', 'time', 'transcript']
+                ['actor', 'actorAffinity', 'day', 'locationId', 'locationName', 'memories', 'target', 'time', 'transcript']
             );
             reply(world, 'friendly');
             world.advance(32);
@@ -594,7 +610,7 @@ describe('authoritative relationship checkpoints', () => {
 
     it('rejects the intermediate development checkpoint revision explicitly', () => {
         const save = openGreeting().exportCheckpoint(runId);
-        save.villageRevision = save.villageRevision.replace('rules-3-', 'rules-2-');
+        save.villageRevision = save.villageRevision.replace('rules-4-', 'rules-2-');
         expect(() => World.restoreCheckpoint(save, meeting)).toThrow(/unpublished M013.2 development format/);
     });
 
@@ -619,4 +635,364 @@ describe('authoritative relationship checkpoints', () => {
         expect(snapshots.digest('hex')).toBe('2f5ea8ae190eb92a96897797b5b98eb2592d4c612cbf73f86dd8088cc202c29f');
         expect(events.digest('hex')).toBe('03e57a015384dc535961a1c2a6180a4cc341e121e28e9aace0649e2c838471c5');
     });
+});
+
+describe('authoritative memory checkpoints', () => {
+    function nextEncounter(world: World): void {
+        expect(world.goTo('merchant', 'gate').ok).toBe(true);
+        world.advance(80);
+        expect(world.goTo('merchant', 'inn').ok).toBe(true);
+        until(world, () => world.greetingRequests().length === 1);
+    }
+
+    it.each([1, 2])('retains spoken evidence independently of a journal with limit %s', (eventHistoryLimit) => {
+        const options = { ...meeting, eventHistoryLimit };
+        const world = openGreeting(options);
+        const opening = world.exportCheckpoint(runId);
+        greet(world);
+        const pending = world.replyRequests()[0];
+        expect(world.memorySnapshot()).toEqual([]);
+        reply(world, 'unpleasant');
+        expect(world.memorySnapshot()).toEqual([]);
+        expect(world.submitReply(proposeReply(pending, 'friendly', 'Replacement')))
+            .toEqual({ ok: false, reason: 'duplicate' });
+        const drafted = world.exportCheckpoint(runId);
+        world.advance(17);
+        const spoken = world.memorySnapshot()[0];
+        expect(spoken).toMatchObject({
+            ownerId: pending.targetId, counterpartId: pending.actorId, source: 'model',
+            tone: 'unpleasant', first: { turn: 2, tick: pending.deadlineTick }
+        });
+        expect(world.eventSequence()).toBe(spoken.id + 2);
+        expect(world.events().slice(-1)[0]).toMatchObject({ type: 'relationship_changed', spokenEventId: spoken.id });
+        expect(world.events().some(event => event.id === spoken.id)).toBe(eventHistoryLimit === 2);
+        expect(world.replyRequests()[0].context.memories).toEqual([]);
+
+        expect(world.submitReply(proposeReply(pending, 'neutral', 'Late')).ok)
+            .toBe(false);
+        const spokenSave = world.exportCheckpoint(runId);
+        for (const save of [opening, drafted, spokenSave, spokenSave]) {
+            const candidate = World.restoreCheckpoint(save, options).world;
+            expect(candidate.memorySnapshot()).toEqual(save.world.memories);
+            if (save === drafted) {
+                candidate.advance(17);
+                expect(candidate.exportCheckpoint(runId)).toEqual(spokenSave);
+            }
+        }
+        const current = World.restoreCheckpoint(spokenSave, options).world;
+        expect(current.goTo('merchant', 'gate').ok).toBe(true);
+        current.advance(18);
+        expect(current.events().some(event => event.id === spoken.id)).toBe(false);
+        expect(roundTrip(current, options).memorySnapshot()).toEqual([spoken]);
+        expect(current.setSchedule(true).ok).toBe(true);
+        expect(current.setSchedule(false).ok).toBe(true);
+        expect(current.memorySnapshot()).toEqual([spoken]);
+        current.reset();
+        expect(current.memorySnapshot()).toEqual([]);
+        expect(current.eventSequence()).toBe(1);
+    });
+
+    it('freezes recall for the speaker and counterpart across reopening, save, re-key and subsequent reinforcement', () => {
+        const world = openGreeting();
+        greet(world);
+        const turnTwoSpeaker = world.replyRequests()[0].actorId;
+        reply(world, 'unpleasant', 'The market opens at dawn.');
+        world.advance(17);
+        reply(world, 'friendly', 'I will think about it.');
+        world.advance(32);
+        expect(world.memorySnapshot()).toHaveLength(2);
+        expect(world.events().slice(-1)[0]?.type).toBe('conversation_completed');
+        nextEncounter(world);
+        greet(world);
+        const old = world.replyRequests()[0];
+        const oldQuote = old.actorId === turnTwoSpeaker ? 'I will think about it.' : 'The market opens at dawn.';
+        expect(old.context.memories).toEqual([expect.objectContaining({ text: oldQuote })]);
+        expect(Object.isFrozen(old.context.memories)).toBe(true);
+        expect(Object.isFrozen(old.context.memories[0])).toBe(true);
+        world.reopenPendingReplies();
+        const reopened = world.replyRequests()[0];
+        expect(reopened.requestId).not.toBe(old.requestId);
+        expect(reopened.context.memories).toEqual(old.context.memories);
+
+        // The pending projection is its own snapshot and survives a separate live store.
+        const saved = world.exportCheckpoint(runId);
+        const detached = structuredClone(saved);
+        detached.world.memories = [];
+        const candidate = World.restoreCheckpoint(detached, meeting).world;
+        candidate.rebindDecisionSession(world.greetingSession(), 'external');
+        const rekeyed = candidate.replyRequests()[0];
+        expect(rekeyed.requestId).not.toBe(reopened.requestId);
+        expect(rekeyed.deadlineTick).toBe(reopened.deadlineTick);
+        expect(rekeyed.context.memories).toEqual(old.context.memories);
+        expect(candidate.memorySnapshot()).toEqual([]);
+
+        const text = old.actorId === turnTwoSpeaker ? 'The market opens at dawn.' : 'I will think about it.';
+        const tone = old.actorId === turnTwoSpeaker ? 'unpleasant' : 'friendly';
+        reply(world, tone, text);
+        world.advance(17);
+        const fresh = world.replyRequests()[0];
+        expect(fresh.context.memories).toEqual([]);
+        expect(world.memorySnapshot().find(row => row.text === text)).toMatchObject({
+            importance: 5, latestReinforcement: { conversationId: fresh.conversationId }
+        });
+        expect(world.memorySnapshot()).toHaveLength(2);
+        expect(old.context.memories[0].text).toBe(oldQuote);
+        expect(saved.world.replies[0].request.context.memories).toEqual(old.context.memories);
+        roundTrip(world, meeting);
+        world.setGreetingMode('deterministic');
+        world.advance(32);
+        world.advance(5 * TICKS_PER_DAY);
+        world.setGreetingMode('external');
+        nextEncounter(world);
+        greet(world);
+        expect(world.replyRequests()[0].context.memories).toEqual([]);
+        expect(old.context.memories[0].text).toBe(oldQuote);
+    });
+
+    it('drops an unspoken draft on interruption and skips both fallback replies', () => {
+        const world = openGreeting();
+        greet(world);
+        reply(world, 'friendly');
+        expect(world.goTo('merchant', 'gate').ok).toBe(true);
+        world.advance(35);
+        expect(world.memorySnapshot()).toEqual([]);
+        expect(world.events().some(event => event.type === 'conversation_reply_spoken')).toBe(false);
+        expect(world.events().some(event => event.type === 'conversation_interrupted')).toBe(true);
+        nextEncounter(world);
+        greet(world);
+        const pending = world.replyRequests()[0];
+        world.advance(49);
+        expect(world.submitReply(proposeReply(pending, 'neutral', 'Late fallback replacement')))
+            .toEqual({ ok: false, reason: 'deadline' });
+        expect(world.events().filter(event => event.type === 'conversation_reply_spoken').map(event => event.source))
+            .toEqual(['fallback', 'fallback']);
+        expect(world.memorySnapshot()).toEqual([]);
+    });
+
+    it('processes simultaneous replies for separate pairs in their allocated journal order', () => {
+        const characters = Array.from({ length: 4 }, (_, index) => ({
+            ...INITIAL_CHARACTERS[0], id: 'test-' + index, spawnId: 'test-spawn-' + index
+        }));
+        const options: WorldOptions = {
+            ...meeting, characters, greetingMode: 'deterministic',
+            markers: [
+                { locationId: 'west', x: 48, y: 32 }, { locationId: 'east', x: 176, y: 32 },
+                ...characters.map(({ spawnId }, index) => ({
+                    locationId: spawnId, category: 'spawn', x: index < 2 ? 48 : 176, y: 32
+                }))
+            ]
+        };
+        const world = new World(options);
+        for (const [index, character] of characters.entries()) {
+            expect(world.goTo(character.id, index < 2 ? 'west' : 'east').ok).toBe(true);
+        }
+        until(world, () => world.memorySnapshot().length >= 2);
+        const rows = world.memorySnapshot();
+        expect(rows).toHaveLength(2);
+        expect(rows[0].first.tick).toBe(rows[1].first.tick);
+        expect(new Set(rows.map(row => row.id)).size).toBe(2);
+        for (const row of rows) {
+            const event = world.events().find(entry => entry.id === row.id);
+            expect(event).toMatchObject({
+                type: 'conversation_reply_spoken', actorId: row.counterpartId, targetId: row.ownerId, source: 'rules'
+            });
+            expect(world.events().find(entry => entry.id === row.id + 1))
+                .toMatchObject({ type: 'relationship_changed', spokenEventId: row.id });
+        }
+        const candidate = roundTrip(world, options);
+        advanceBoth(world, candidate, 32);
+        expect(candidate.memorySnapshot()).toHaveLength(4);
+    });
+
+    it.each(['pending', 'accepted'])('migrates a genuine shipping v2 %s reply with existing social state', (kind) => {
+        const fixture = relationshipFixtures['./fixtures/m013-' + kind + '-reply.json'];
+        const legacy = decodeWorldCheckpoint(fixture);
+        if (legacy.schemaVersion !== 2) throw new Error('Expected genuine v2 checkpoint');
+        expect(legacy.villageRevision).toMatch(/^rules-3-/);
+        const { world, runId: identity } = World.restoreCheckpoint(fixture, meeting);
+        expect(identity).toBe(legacy.runId);
+        const upgraded = world.exportCheckpoint(identity);
+        expect(upgraded.schemaVersion).toBe(3);
+        expect(upgraded.villageRevision).toMatch(/^rules-4-/);
+        const { memories, replies, ...oldFields } = upgraded.world;
+        expect(memories).toEqual([]);
+        const { memories: frozen, ...oldContext } = replies[0].request.context;
+        expect(frozen).toEqual([]);
+        expect({ ...oldFields, replies: [{ ...replies[0], request: { ...replies[0].request, context: oldContext } }] })
+            .toEqual(legacy.world);
+        expect(world.relationshipSnapshot()).toEqual([{ fromId: 'farmer', toId: 'merchant', score: -1 }]);
+        advanceBoth(world, roundTrip(world, meeting), 32);
+        expect(world.memorySnapshot()).toHaveLength(kind === 'accepted' ? 1 : 0);
+        if (kind === 'accepted') {
+            expect(world.memorySnapshot()[0]).toMatchObject({
+                ownerId: 'merchant', counterpartId: 'farmer', source: 'model', tone: 'friendly', first: { turn: 3 }
+            });
+        }
+        const corrupt = structuredClone(legacy);
+        corrupt.world.relationships[0].score = 6;
+        expect(() => World.restoreCheckpoint(corrupt, meeting)).toThrow(/relationship/);
+        expect(() => World.restoreCheckpoint({ ...legacy, villageRevision: upgraded.villageRevision }, meeting)).toThrow(/incompatible/);
+    });
+
+    it('rejects invalid records, evidence and recall without rewriting the source checkpoint', () => {
+        const world = openGreeting();
+        greet(world);
+        reply(world, 'friendly', 'A real committed reply.');
+        world.advance(17);
+        const saved = world.exportCheckpoint(runId);
+        const original = structuredClone(saved);
+        const [row] = saved.world.memories;
+        const [request] = saved.world.replies.map(({ request }) => request);
+        for (const [patch, reason] of [
+            [{ id: row.id + 1 }, /first spoken event/],
+            [{ ownerId: 'unknown' }, /distinct owner/],
+            [{ counterpartId: row.ownerId }, /distinct owner/],
+            [{ importance: 6 }, /importance/],
+            [{ importance: 3 }, /importance/],
+            [{ tone: 'grateful' }, /tone/],
+            [{ source: 'fallback' }, /source/],
+            [{ text: ' leading' }, /spoken text/],
+            [{ text: 'Different quote' }, /retained spoken event/],
+            [{ first: { ...row.first, tick: saved.world.tick + 1 } }, /saved progress/],
+            [{ first: { ...row.first, conversationId: saved.world.nextConversationId } }, /saved progress/],
+            [{ first: { ...row.first, turn: 3 } }, /retained spoken event/],
+            [{ latestReinforcement: row.first }, /newer conversation/]
+        ] as const) {
+            expect(() => World.restoreCheckpoint({ ...saved, world: { ...saved.world, memories: [{ ...row, ...patch }] } }, meeting))
+                .toThrow(reason);
+        }
+
+        for (const [projection, reason] of [
+            [Array.from({ length: 4 }, (_, index) => ({ source: 'model', tone: 'friendly', text: 'Quote ' + index })), /too many/],
+            [[{ source: 'model', tone: 'friendly', text: 'A quote', counterpartId: 'unknown' }], /unknown field/],
+            [[{ source: 'model', tone: 'friendly', text: 'two\nlines' }], /spoken text/],
+            [[{ source: 'fallback', tone: 'neutral', text: 'A quote' }], /source/],
+            [Array(2).fill({ source: 'model', tone: 'friendly', text: 'Duplicate' }), /duplicate recalled/],
+            [['\uD800', '\uD801', '\uD802'].map(unit => ({ source: 'model', tone: 'neutral', text: unit.repeat(60) })), /byte limit/]
+        ] as const) {
+            const input = structuredClone(saved);
+            Object.assign(input.world.replies[0].request.context, { memories: projection });
+            expect(() => World.restoreCheckpoint(input, meeting)).toThrow(reason);
+        }
+        const unicode = structuredClone(saved);
+        unicode.world.replies[0].request.context.memories = [1, 2, 3].map(index => ({
+            source: 'model', tone: 'neutral', text: '漢'.repeat(59) + index
+        }));
+        expect(World.restoreCheckpoint(encodeWorldCheckpoint(unicode), meeting).world.replyRequests()[0].context.memories)
+            .toEqual(unicode.world.replies[0].request.context.memories);
+        expect(request.context.memories).toEqual([]);
+        expect(world.exportCheckpoint(runId)).toEqual(original);
+    });
+
+    it('checks the exact v3 4 MiB UTF-8 boundary', () => {
+        const candidate = new World().exportCheckpoint(runId);
+        const size = new TextEncoder().encode(encodeWorldCheckpoint(candidate)).length;
+        candidate.runId += 'x'.repeat(MAX_CHECKPOINT_BYTES - size);
+        const exact = encodeWorldCheckpoint(candidate);
+        expect(new TextEncoder().encode(exact).length).toBe(MAX_CHECKPOINT_BYTES);
+        expect(decodeWorldCheckpoint(exact)).toEqual(candidate);
+        expect(() => decodeWorldCheckpoint(exact + ' ')).toThrow(/size limit/);
+        expect(() => encodeWorldCheckpoint({ ...candidate, runId: candidate.runId + '€' })).toThrow(/size limit/);
+    });
+
+    it('encodes and validates an archived synthetic 100-resident world with 2,400 retained memories', () => {
+        const characters = Array.from({ length: 100 }, (_, index) => ({
+            ...INITIAL_CHARACTERS[0], id: 'test-resident-' + index, spawnId: 'test-spawn-' + index
+        }));
+        const ids = characters.map(({ id }) => id);
+        const options: WorldOptions = {
+            characters, eventHistoryLimit: 1,
+            markers: characters.map(({ spawnId }, index) => ({
+                locationId: spawnId, category: 'spawn', x: 8 + index % 10 * 16, y: 8 + Math.floor(index / 10) * 16
+            })),
+            walk: { width: 10, height: 10, tileWidth: 16, tileHeight: 16, blocked: Array<boolean>(100).fill(false) }
+        };
+        const store = new IndividualMemories(ids);
+        let id = 100_000;
+        for (const [index, targetId] of ids.entries()) {
+            for (let offset = 1; offset <= 8; offset++) {
+                const actorId = ids[(index + offset) % ids.length];
+                for (let quote = 0; quote < 6; quote++) {
+                    id += 1;
+                    store.applySpokenReply({
+                        type: 'conversation_reply_spoken', id, conversationId: id, turn: 2, tick: 0,
+                        actorId, targetId, text: '漢'.repeat(59) + quote, source: 'model', tone: 'neutral'
+                    });
+                }
+            }
+        }
+        const world = new World(options);
+        expect(world.setEmotionalState(ids[0], { mood: 'happy', intensity: 70, opinion: 'Synthetic archive' }).ok).toBe(true);
+        const synthetic = world.exportCheckpoint(runId);
+        // Scripted archived prefix, with a genuine retained event marking the sequence boundary.
+        synthetic.world.memories = store.snapshot().map(row => ({ ...row }));
+        synthetic.world.journal.events[0] = { ...synthetic.world.journal.events[0], id: id + 1 };
+        synthetic.world.journal.nextEventId = id + 2;
+        synthetic.world.nextConversationId = id + 1;
+        expect(synthetic.world.memories).toHaveLength(2400);
+        const encoded = encodeWorldCheckpoint(synthetic);
+        const bytes = new TextEncoder().encode(encoded).length;
+        expect(bytes).toBeLessThan(MAX_CHECKPOINT_BYTES);
+        const restored = World.restoreCheckpoint(encoded, options).world;
+        expect(restored.exportCheckpoint(runId)).toEqual(synthetic);
+
+        const [first] = synthetic.world.memories;
+        const overPair = structuredClone(synthetic);
+        overPair.world.memories.splice(4, 0, {
+            ...first, id: 100_005, text: 'Extra pair quote',
+            first: { ...first.first, eventId: 100_005, conversationId: 100_005 }
+        });
+        expect(() => World.restoreCheckpoint(overPair, options)).toThrow(/capacity/);
+        const overOwner = structuredClone(synthetic);
+        overOwner.world.memories.splice(24, 0, {
+            ...first, id: 100_037, counterpartId: ids[7], text: 'Extra owner quote',
+            first: { ...first.first, eventId: 100_037, conversationId: 100_037 }
+        });
+        expect(() => World.restoreCheckpoint(overOwner, options)).toThrow(/capacity/);
+        const invalid = structuredClone(synthetic);
+        const [a, b] = invalid.world.memories;
+        [a.id, b.id] = [b.id, a.id];
+        expect(() => World.restoreCheckpoint(invalid, options)).toThrow(/memory ID|canonical/);
+        const duplicate = structuredClone(synthetic);
+        duplicate.world.memories[1].text = first.text;
+        expect(() => World.restoreCheckpoint(duplicate, options)).toThrow(/duplicate/);
+    });
+
+    it('matches the approved main Rules-day trace and resumes from 105 sampled checkpoints', () => {
+        const world = new World(village);
+        world.setSchedule(true);
+        const views = createHash('sha256');
+        const journal = createHash('sha256');
+        const checkpoints = createHash('sha256');
+        let last = 0;
+        let continuation: World | undefined;
+        let sampleCount = 0;
+        for (let tick = 0; tick <= TICKS_PER_DAY; tick++) {
+            views.update(JSON.stringify([world.snapshot(), world.conversations(), world.encounters(), world.relationshipSnapshot(), world.eventSequence()]));
+            for (const event of world.events().filter(event => event.id > last)) {
+                last = event.id;
+                journal.update(JSON.stringify(event));
+            }
+            if (continuation) {
+                continuation.step();
+                expect(JSON.stringify(continuation.exportCheckpoint(runId))).toBe(JSON.stringify(world.exportCheckpoint(runId)));
+                continuation = undefined;
+            }
+            if (tick % 55 === 0) {
+                const saved = world.exportCheckpoint(runId);
+                const { memories, replies, relationships, journal: savedJournal, ...worldFields } = saved.world;
+                expect(replies).toEqual([]);
+                checkpoints.update(JSON.stringify({ ...worldFields, replies, relationships, journal: savedJournal }));
+                continuation = World.restoreCheckpoint(saved, village).world;
+                expect(continuation.memorySnapshot()).toEqual(memories);
+                sampleCount++;
+            }
+            if (tick < TICKS_PER_DAY) world.step();
+        }
+        expect(sampleCount).toBe(105);
+        expect(last).toBe(106);
+        expect(views.digest('hex')).toBe('b6985aa4b9b17c3d38969dcdb76c8aab1476017a51765d308259a882a571ea5d');
+        expect(journal.digest('hex')).toBe('0c9f4507514cc234feb88dd022892f2b7a12513a7331750fc25609ffdec382d0');
+        expect(checkpoints.digest('hex')).toBe('623bb7d7cb15791be012b9a3bc82b8f2cd3a9218dbb2793a85336638de8c1f9c');
+    }, 20_000);
 });

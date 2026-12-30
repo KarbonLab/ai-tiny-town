@@ -107,6 +107,7 @@ export class DomHud {
     private noticeKey = '';
     private inspectorKey = '';
     private relationshipsKey = '';
+    private memoriesKey = '';
     private flagsKey = '';
     private emotionalDraft: EmotionalDraft | null = null;
     private appliedEmotion: EmotionalState | null = null;
@@ -225,6 +226,7 @@ export class DomHud {
         if (!empty || !details) {
             return;
         }
+        this.paintMemories(state.inspection);
         if (!state.inspection) {
             empty.hidden = false;
             details.hidden = true;
@@ -573,6 +575,36 @@ export class DomHud {
         });
         list.replaceChildren(...rows);
         setText('inspector-relationship-empty', rows.length === 0 ? 'No other residents.' : '');
+    }
+
+    private paintMemories(inspection: ResidentInspection | null): void {
+        const list = document.getElementById('inspector-memory-rows');
+        const empty = document.getElementById('inspector-memory-empty');
+        if (!list || !empty) {
+            return;
+        }
+        const memories = inspection?.memories ?? [];
+        const key = JSON.stringify([inspection?.residentId, memories]);
+        if (key === this.memoriesKey) {
+            return;
+        }
+        this.memoriesKey = key;
+        empty.hidden = memories.length > 0;
+        list.replaceChildren(...memories.map(memory => {
+            const row = document.createElement('li');
+            const attribution = document.createElement('p');
+            attribution.textContent = `Heard from ${memory.counterpartName}`;
+            const quote = document.createElement('q');
+            quote.textContent = memory.quote;
+            const details = document.createElement('small');
+            const age = memory.latestHeardAge === null
+                ? `First heard ${memory.firstHeardAge}`
+                : `First heard ${memory.firstHeardAge} · Last heard ${memory.latestHeardAge}`;
+            const tone = memory.tone[0].toUpperCase() + memory.tone.slice(1);
+            details.textContent = `${age} · Reply tone ${tone} · ${memory.source}`;
+            row.replaceChildren(attribution, quote, details);
+            return row;
+        }));
     }
 
     private paintPersonality(inspection: ResidentInspection): void {

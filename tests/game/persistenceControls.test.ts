@@ -3,7 +3,7 @@ import type { DecisionProvider, ProviderDecisionResult } from '../../src/agent/D
 import { SaveStorageError, type SavedCheckpoint, type SaveSlot, type SaveSlotSnapshot } from '../../src/game/persistence/IndexedDbSaveSlot';
 import { PersistenceControls, type PersistenceView, type RestorePresentation } from '../../src/game/persistence/PersistenceControls';
 import { VillageSession } from '../../src/game/VillageSession';
-import { decodeWorldCheckpoint, encodeWorldCheckpoint, type WorldCheckpoint } from '../../src/simulation/checkpointSchema';
+import { CHECKPOINT_VERSION, decodeWorldCheckpoint, encodeWorldCheckpoint, type WorldCheckpoint } from '../../src/simulation/checkpointSchema';
 import type { WorldOptions } from '../../src/simulation/World';
 
 const savedAt = 1_800_000_000_000;
@@ -82,7 +82,7 @@ function setup(session = makeSession(), slot = new SlotDouble(), presentation: R
 
 function storedCheckpoint(slot: SlotDouble): WorldCheckpoint {
     const save = decodeWorldCheckpoint((slot.snapshot.saved as SavedCheckpoint).checkpoint);
-    if (save.schemaVersion !== 2) throw new Error('Expected a v2 save');
+    if (save.schemaVersion !== CHECKPOINT_VERSION) throw new Error('Expected a current save');
     return save;
 }
 
@@ -254,7 +254,7 @@ describe('persistence controls with a storage double and a live village session'
 
     it.each([
         ['malformed JSON', () => '{', 'checkpoint is invalid', false],
-        ['unsupported version', (save: WorldCheckpoint) => JSON.stringify({ ...save, schemaVersion: 3 }), 'incompatible', false],
+        ['unsupported version', (save: WorldCheckpoint) => JSON.stringify({ ...save, schemaVersion: 4 }), 'incompatible', false],
         ['incompatible village', (save: WorldCheckpoint) => JSON.stringify({ ...save, villageRevision: 'another-village' }), 'incompatible', true],
         ['invalid simulation data', (save: WorldCheckpoint) => {
             save.world.journal.nextEventId += 10;
@@ -365,10 +365,13 @@ describe('persistence controls with a storage double and a live village session'
     });
 });
 
-it('keeps a genuine legacy slot intact until a confirmed save wins the revision check', async () => {
-    const [fixture] = Object.values(import.meta.glob<string>(
-        '../simulation/fixtures/m012-accepted-reply.json', { query: '?raw', import: 'default', eager: true }
-    ));
+const legacySlots = import.meta.glob<string>(
+    '../simulation/fixtures/{m012,m013}-accepted-reply.json', { query: '?raw', import: 'default', eager: true }
+);
+
+it.each(['m012', 'm013'])('keeps a genuine %s slot intact until a confirmed successful save', async (milestone) => {
+    const fixture = legacySlots[`../simulation/fixtures/${milestone}-accepted-reply.json`];
+    const legacy = decodeWorldCheckpoint(fixture);
     const options: WorldOptions = {
         ...meeting,
         markers: [...meeting.markers.slice(0, 1), { locationId: 'gate', x: 200, y: 32 }, ...meeting.markers.slice(1)],
@@ -379,7 +382,7 @@ it('keeps a genuine legacy slot intact until a confirmed save wins the revision 
     slot.snapshot = { revision: 1, saved: { checkpoint: fixture, savedAt } };
     const { control, confirm, view } = setup(session, slot);
     await control.initialize();
-    expect(view().summary).toContain('Legacy save');
+    expect(view().summary).toContain('memories start empty');
     await control.load();
     expect(view().message).toBe('Village loaded and paused.');
     expect(session.world.acceptedReplyDrafts()).toHaveLength(1);
@@ -394,7 +397,14 @@ it('keeps a genuine legacy slot intact until a confirmed save wins the revision 
     await control.save();
     expect(view().message).toContain('Another tab changed the save');
     expect(slot.snapshot.saved).toEqual({ checkpoint: fixture, savedAt });
+    slot.error = new SaveStorageError('quota');
     await control.save();
-    expect(storedCheckpoint(slot).world.relationships).toEqual([]);
+    expect(view().message).toContain('storage is full');
+    expect(slot.snapshot.saved).toEqual({ checkpoint: fixture, savedAt });
+    slot.error = undefined;
+    await control.save();
+    expect(storedCheckpoint(slot).world.relationships).toEqual(legacy.schemaVersion === 2 ? legacy.world.relationships : []);
+    expect(storedCheckpoint(slot).world.memories).toEqual([]);
+    expect(storedCheckpoint(slot).world.replies[0].request.context.memories).toEqual([]);
     expect(slot.snapshot.revision).toBe(3);
 });

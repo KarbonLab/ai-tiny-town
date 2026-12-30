@@ -110,14 +110,16 @@
                                 <button type="button" data-action="reset-emotion">Reset emotional state</button>
                             </div>
                         </section>
+                        <section id="inspector-memories" aria-labelledby="inspector-memory-title">
+                            <h3 id="inspector-memory-title">Memories</h3>
+                            <p id="inspector-memory-empty">No recent memories.</p>
+                            <ul id="inspector-memory-rows" role="list"></ul>
+                        </section>
                         <div id="inspector-commands">
                             <button type="button" data-action="cycle-destination" id="destination-button">To: —</button>
                             <button type="button" data-action="go">Go</button>
                             <button type="button" data-action="stop">Stop</button>
                         </div>
-                        <section id="inspector-future" hidden>
-                            <!-- Reserved for conversation, relationship, and memory sections. -->
-                        </section>
                     </div>
                 </div>
             </aside>
